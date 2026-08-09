@@ -1,0 +1,1593 @@
+Build a Cross-Platform, Local-First GUI OCR Application in PyQt6 
+
+You are a senior Python desktop application engineer, ML engineer, and open-source maintainer. 
+
+Develop a complete, production-quality local/offline OCR desktop application using Python + PyQt6. 
+
+The project will be published on GitHub and must be designed from the beginning for: 
+
+    macOS Apple Silicon / ARM64 
+
+    Windows x86-64 
+
+    Linux x86-64 
+
+    Linux ARM64 where practical 
+
+    CPU-only operation as the baseline 
+
+    Optional hardware acceleration where the underlying framework supports it 
+
+Do not build a toy/demo application. Build a clean, maintainable application with proper separation between the GUI, OCR engine, model management, image processing, and optional LLM processing. 
+
+ 
+
+ 
+
+1. Primary Objective 
+
+The application should allow a user to: 
+
+    Upload an image. 
+
+    Paste an image directly from the system clipboard. 
+
+    View the image in a left-hand image viewer. 
+
+    Zoom in and out of the image. 
+
+    Run OCR locally. 
+
+    View the extracted OCR text in a right-hand text editor/viewer. 
+
+    Select the OCR language. 
+
+    Support English, French, and Dutch extremely well. 
+
+    Support as many additional languages as the selected OCR engine reasonably supports. 
+
+    Optionally send the OCR result and/or source image through a local vision-language model for cleanup, formatting, restructuring, or other user-defined instructions. 
+
+    Enter a custom instruction such as: 
+
+    "Return this as Markdown" 
+
+    "Extract only the invoice number" 
+
+    "Convert this into a JSON object" 
+
+    "Preserve the original paragraphs" 
+
+    "Correct obvious OCR mistakes but don't change the meaning" 
+
+    "Translate the result to English" 
+
+    Copy the resulting text to the clipboard. 
+
+    Save/export the OCR result. 
+
+The application should work without an internet connection after the required models have been downloaded. 
+
+No cloud OCR API should be required. 
+
+ 
+
+ 
+
+2. OCR Engine Research and Architecture 
+
+Use PaddleOCR / PP-OCRv5 as the primary OCR engine. 
+
+This is a deliberate architectural decision. 
+
+Do NOT make a general-purpose LLM the primary OCR engine. 
+
+The OCR pipeline should primarily use a specialized OCR model because it provides: 
+
+    accurate text detection 
+
+    accurate text recognition 
+
+    bounding boxes 
+
+    confidence scores 
+
+    lower resource requirements 
+
+    reduced hallucination compared with VLM-based OCR 
+
+    excellent multilingual support 
+
+PP-OCRv5 currently supports more than 100 languages, including English, French and Dutch. The multilingual Latin recognition model specifically includes English, French, Dutch and many other Latin-script languages. 
+
+Use the appropriate PP-OCRv5 multilingual model rather than maintaining completely separate OCR systems for English, French and Dutch unless benchmarking demonstrates that separate models are materially better. 
+
+The application should expose the language selection in the GUI. 
+
+At minimum include: 
+
+    English 
+
+    French 
+
+    Dutch 
+
+Also expose additional supported languages through a dropdown or searchable language selector. 
+
+Do not hard-code the application architecture around only three languages. 
+
+Design the OCR layer behind an abstraction such as: 
+
+OCRBackend ├── PaddleOCRBackend ├── OptionalTesseractBackend └── OptionalFutureBackend  
+
+The GUI should not directly depend on PaddleOCR implementation details. 
+
+ 
+
+ 
+
+3. Optional LLM / Vision-Language Layer 
+
+Implement an optional AI processing layer. 
+
+The initial preferred model should be: 
+
+google/gemma-3-4b-it  
+
+and optionally: 
+
+google/gemma-3-12b-it  
+
+Use Hugging Face Transformers where appropriate. 
+
+However, do not make Gemma mandatory for basic OCR operation. 
+
+The application must remain fully useful with: 
+
+Image ↓ PaddleOCR ↓ OCR Text  
+
+The optional AI pipeline becomes: 
+
+Image ↓ PaddleOCR ↓ Raw OCR ↓ Optional LLM processing ↓ Formatted / corrected / structured output  
+
+The user must be able to disable the LLM entirely. 
+
+The application should detect available hardware and select a sensible inference device: 
+
+    NVIDIA CUDA where available 
+
+    Apple Silicon / MPS where supported 
+
+    CPU fallback everywhere 
+
+Do not assume CUDA. 
+
+Do not make CUDA a dependency for the application. 
+
+The LLM should be loaded lazily only when the user actually requests AI processing. 
+
+Do not load a 12B model at application startup. 
+
+The 4B model should be the default optional model because the application is intended to run on ordinary desktop computers. 
+
+Provide a model selection mechanism that can eventually support: 
+
+Gemma 3 4B Gemma 3 12B Other compatible local VLMs  
+
+Do not hard-wire the application so deeply to Gemma that adding another Transformers-compatible model becomes difficult. 
+
+Create an abstraction such as: 
+
+LLMBackend ├── TransformersBackend └── FutureBackend  
+
+ 
+
+4. Important Licensing Requirement 
+
+Do not describe every model in the project as "FOSS" without checking its individual license. 
+
+The OCR application and its own source code should use permissive open-source licensing. 
+
+PaddleOCR is Apache 2.0. 
+
+Gemma has Google's own model license and should therefore be treated separately from the application's FOSS code. 
+
+Clearly document third-party licenses in: 
+
+THIRD_PARTY_LICENSES.md  
+
+The README must explain: 
+
+    application license 
+
+    PaddleOCR license 
+
+    model licenses 
+
+    Transformers license 
+
+    PyTorch license if used 
+
+    PyQt6 licensing considerations 
+
+    any other significant third-party dependency licenses 
+
+Do not blindly redistribute model weights if their license does not permit it. 
+
+Instead, implement a model manager capable of downloading models from their official Hugging Face/model repositories. 
+
+ 
+
+ 
+
+5. GUI Design 
+
+Use PyQt6. 
+
+The interface should be clean, modern, flat and minimal. 
+
+Avoid the traditional cluttered Qt desktop look. 
+
+Use: 
+
+    subtle borders 
+
+    lightly colored buttons 
+
+    rounded corners where appropriate 
+
+    restrained use of color 
+
+    generous spacing 
+
+    modern typography 
+
+    clear hierarchy 
+
+    no gradients 
+
+    no excessive shadows 
+
+    no skeuomorphic controls 
+
+The UI should feel like a modern productivity application rather than a 2005-era Qt utility. 
+
+Do not use enormous buttons. 
+
+Do not make every element colorful. 
+
+Use a mostly neutral interface with lightly colored action buttons. 
+
+ 
+
+ 
+
+6. Main Window Layout 
+
+Use a two-pane layout. 
+
+Conceptually: 
+
+┌──────────────────────────────────────────────────────────────┐ │ OCR Studio Settings │ ├──────────────────────────────────────────────────────────────┤ │ │ │ LEFT: IMAGE RIGHT: OCR RESULT │ │ │ │ ┌──────────────────────────┐ ┌─────────────────────┐ │ │ │ │ │ │ │ │ │ │ │ Extracted text... │ │ │ │ IMAGE │ │ │ │ │ │ │ │ │ │ │ │ │ │ │ │ │ └──────────────────────────┘ └─────────────────────┘ │ │ │ │ [Upload] [Paste] [Zoom -] [100%] [Zoom +] │ │ │ ├──────────────────────────────────────────────────────────────┤ │ Language: [English ▼] OCR [Run OCR] │ │ │ │ AI Instructions │ │ ┌──────────────────────────────────────────────────────────┐ │ │ │ Format the result as clean Markdown... │ │ │ └──────────────────────────────────────────────────────────┘ │ │ │ │ [Process with AI] [Copy] [Save] │ └──────────────────────────────────────────────────────────────┘  
+
+Make the two main panes resizable. 
+
+Default approximately: 
+
+50% image 50% text  
+
+but allow the user to resize the splitter. 
+
+ 
+
+ 
+
+7. Image Viewer 
+
+Create a proper image viewer. 
+
+Requirements: 
+
+    drag and drop image support 
+
+    Upload button 
+
+    clipboard paste button 
+
+    Ctrl/Cmd+V should paste images when possible 
+
+    support PNG 
+
+    JPEG/JPG 
+
+    WEBP 
+
+    TIFF 
+
+    BMP 
+
+    GIF where a sensible frame can be selected 
+
+    preserve image quality internally 
+
+The image should be displayed in the left pane. 
+
+Implement: 
+
+    zoom in 
+
+    zoom out 
+
+    fit to window 
+
+    actual size / 100% 
+
+    optional mouse-wheel zoom 
+
+    optional click-and-drag panning 
+
+    centered image 
+
+    high-quality scaling 
+
+The image viewer should use a suitable Qt graphics/view architecture rather than repeatedly resizing a QLabel manually. 
+
+Prefer: 
+
+QGraphicsView QGraphicsScene QGraphicsPixmapItem  
+
+or an equally robust architecture. 
+
+Do not destroy the original image when zooming. 
+
+ 
+
+ 
+
+8. Clipboard Support 
+
+The Paste button must inspect the system clipboard. 
+
+If the clipboard contains an image: 
+
+clipboard image ↓ load into image viewer ↓ display immediately  
+
+If the clipboard contains text but no image, do not crash. 
+
+Show a useful status message such as: 
+
+No image found in clipboard.  
+
+Support: 
+
+Ctrl+V Cmd+V  
+
+where appropriate. 
+
+Use Qt's clipboard APIs rather than platform-specific clipboard code wherever possible. 
+
+ 
+
+ 
+
+9. OCR Controls 
+
+Provide: 
+
+Language 
+
+A searchable language dropdown. 
+
+At minimum: 
+
+English French Dutch  
+
+Include the broader PP-OCRv5 language set where practical. 
+
+Also allow a sensible option such as: 
+
+Auto / Multilingual  
+
+if the backend can support it reliably. 
+
+Do not pretend language auto-detection exists if it is not actually implemented. 
+
+If automatic language detection is difficult, omit it initially rather than providing fake functionality. 
+
+ 
+
+ 
+
+10. OCR Execution 
+
+OCR must not freeze the GUI. 
+
+Use: 
+
+QThread QRunnable/QThreadPool  
+
+or another appropriate Qt worker architecture. 
+
+Never perform expensive OCR inference directly on the GUI thread. 
+
+During OCR: 
+
+    disable conflicting controls 
+
+    show progress or a busy indicator 
+
+    update status 
+
+    allow cancellation where feasible 
+
+Example: 
+
+Recognizing image...  
+
+Then: 
+
+OCR complete  
+
+Handle exceptions gracefully. 
+
+Never dump Python tracebacks into the GUI. 
+
+Provide useful user-facing error messages. 
+
+Log detailed technical errors to a log file. 
+
+ 
+
+ 
+
+11. OCR Output 
+
+The right pane should contain a high-quality text editor. 
+
+Use: 
+
+QPlainTextEdit  
+
+or: 
+
+QTextEdit  
+
+depending on whether rich formatting is required. 
+
+The user must be able to: 
+
+    edit OCR text 
+
+    select text 
+
+    copy text 
+
+    clear text 
+
+    save text 
+
+    optionally save Markdown 
+
+    optionally save JSON if structured AI output is requested 
+
+Do not make the result read-only. 
+
+The OCR output should remain editable. 
+
+ 
+
+ 
+
+12. OCR Formatting 
+
+Preserve useful structure from OCR wherever possible. 
+
+At minimum preserve: 
+
+    line breaks 
+
+    paragraphs 
+
+    reading order 
+
+    obvious whitespace 
+
+    detected blocks where practical 
+
+If bounding boxes are available, use them to reconstruct reading order rather than simply concatenating recognition results arbitrarily. 
+
+Keep the internal OCR result structured. 
+
+For example: 
+
+OCRResult( text="...", blocks=[...], confidence=..., language="fr" )  
+
+Do not reduce everything to a string immediately. 
+
+This will make future features much easier. 
+
+ 
+
+ 
+
+13. AI Instructions Box 
+
+Add a small textbox beneath the OCR output controls. 
+
+Label it: 
+
+AI Instructions  
+
+Placeholder: 
+
+Tell the AI how you want the OCR result formatted...  
+
+Examples: 
+
+Return only the names and email addresses. Convert this invoice into JSON. Clean up obvious OCR errors while preserving the original wording. Format this as Markdown with headings and bullet points. Translate the OCR text into English.  
+
+The instruction must be passed to the LLM as an explicit user instruction. 
+
+Do not concatenate user instructions into system prompts in an unsafe or confusing way. 
+
+Separate: 
+
+system instructions OCR content user instructions  
+
+appropriately. 
+
+ 
+
+ 
+
+14. AI Processing Modes 
+
+Implement at least two conceptual modes. 
+
+Text-only processing 
+
+OCR result ↓ LLM ↓ processed text  
+
+This should be the default. 
+
+Vision + OCR processing 
+
+Where supported: 
+
+original image + OCR result + user instruction ↓ multimodal model ↓ final result  
+
+This allows the model to resolve ambiguous OCR, understand layout, or perform higher-level document interpretation. 
+
+However, the application should avoid sending the image to the LLM unnecessarily. 
+
+The user should be able to choose whether the AI gets: 
+
+OCR text only  
+
+or: 
+
+OCR text + original image  
+
+ 
+
+15. Model Manager 
+
+Create a dedicated model management system. 
+
+Structure: 
+
+models/ README.md paddleocr/ llm/  
+
+Do not require users to manually scatter model files throughout their home directory. 
+
+The application should have a model manager that can: 
+
+    detect installed models 
+
+    download missing models 
+
+    display model status 
+
+    display approximate model size 
+
+    allow model selection 
+
+    validate downloaded files 
+
+    report download errors 
+
+    avoid downloading models repeatedly 
+
+Prefer official model repositories. 
+
+Do not commit enormous binary model files into Git unless explicitly appropriate and licensing permits it. 
+
+The project should be GitHub-friendly. 
+
+Use .gitignore for large downloaded model artifacts where necessary. 
+
+ 
+
+ 
+
+16. Model Download Philosophy 
+
+The first application launch should be lightweight. 
+
+Do not immediately download every supported language model. 
+
+Instead: 
+
+    Install Python dependencies. 
+
+    Launch application. 
+
+    User chooses language/model. 
+
+    Application downloads the required model. 
+
+    Cache it locally. 
+
+    Future runs use the local model. 
+
+For the default English/French/Dutch experience, determine whether one multilingual PP-OCRv5 model can cover them efficiently. 
+
+Prefer one multilingual model where accuracy is good enough. 
+
+This keeps installation and model storage simple. 
+
+ 
+
+ 
+
+17. Requirements 
+
+Use: 
+
+requirements.txt  
+
+as requested. 
+
+Do not require users to install a complicated development environment. 
+
+Pin or constrain dependency versions sensibly. 
+
+Separate platform-specific dependencies when absolutely necessary. 
+
+If a dependency has different installation requirements on macOS, Windows and Linux, document the platform-specific command rather than pretending a single command works everywhere. 
+
+Use a supported Python version with broad wheel availability across the target operating systems. 
+
+Prefer Python 3.11 or 3.12 if that provides the best cross-platform dependency compatibility. 
+
+Do not blindly choose the newest Python version if an ML dependency does not support it reliably. 
+
+ 
+
+ 
+
+18. Important Cross-Platform Requirement 
+
+Target: 
+
+macOS ARM64 Windows x86-64 Linux x86-64  
+
+and make Linux ARM64 architecture-friendly where feasible. 
+
+The application must not contain unnecessary: 
+
+if sys.platform == ...  
+
+logic. 
+
+Keep platform-specific code isolated. 
+
+Use Qt APIs wherever possible. 
+
+PaddlePaddle currently provides native macOS ARM64 wheels, so Apple Silicon must be treated as a first-class target. 
+
+Do not assume NVIDIA hardware. 
+
+Do not assume Intel Macs. 
+
+Do not assume Windows has CUDA. 
+
+The CPU path must always work. 
+
+"100% compatible" should mean the source architecture and dependency choices are deliberately cross-platform. Do not falsely claim that every arbitrary OS version or hardware configuration is guaranteed. 
+
+Document tested combinations in the README. 
+
+ 
+
+ 
+
+19. Hardware Detection 
+
+Create a hardware utility layer. 
+
+Detect: 
+
+CPU CUDA Apple Silicon / MPS where applicable  
+
+Show something like: 
+
+Compute: CPU  
+
+or: 
+
+Compute: NVIDIA CUDA  
+
+or: 
+
+Compute: Apple Metal  
+
+Do not crash if hardware acceleration is unavailable. 
+
+Automatically fall back to CPU. 
+
+ 
+
+ 
+
+20. Performance 
+
+The application should feel responsive. 
+
+Requirements: 
+
+    lazy-load OCR models 
+
+    lazy-load LLM models 
+
+    cache models 
+
+    execute inference outside GUI thread 
+
+    avoid unnecessary image copies 
+
+    avoid loading a 12B model unless selected 
+
+    release unused models where possible 
+
+    display inference status 
+
+    avoid repeatedly initializing the OCR engine 
+
+If OCR is run repeatedly on multiple images, reuse the initialized backend. 
+
+ 
+
+ 
+
+21. Error Handling 
+
+Handle: 
+
+    missing model 
+
+    failed model download 
+
+    corrupt model 
+
+    unsupported image 
+
+    enormous image 
+
+    invalid image 
+
+    clipboard with no image 
+
+    OCR failure 
+
+    LLM unavailable 
+
+    insufficient RAM 
+
+    unavailable GPU backend 
+
+    network unavailable during model download 
+
+The application must remain usable if the LLM cannot be loaded. 
+
+OCR must continue working without the LLM. 
+
+ 
+
+ 
+
+22. Security and Privacy 
+
+This is intended to be a local-first OCR application. 
+
+Do not upload user images anywhere. 
+
+Do not silently send images to cloud APIs. 
+
+Do not include telemetry. 
+
+Do not include analytics. 
+
+Do not make external network calls during normal OCR operation. 
+
+Network access should only occur when explicitly downloading models or dependencies. 
+
+Clearly state this in the README. 
+
+ 
+
+ 
+
+23. Project Structure 
+
+Use a professional structure similar to: 
+
+ocr-studio/ │ ├── app.py ├── requirements.txt ├── README.md ├── LICENSE ├── THIRD_PARTY_LICENSES.md ├── .gitignore │ ├── models/ │ ├── README.md │ ├── paddleocr/ │ └── llm/ │ ├── src/ │ ├── __init__.py │ │ │ ├── gui/ │ │ ├── __init__.py │ │ ├── main_window.py │ │ ├── image_viewer.py │ │ ├── ocr_panel.py │ │ ├── ai_panel.py │ │ ├── widgets.py │ │ └── styles.py │ │ │ ├── ocr/ │ │ ├── __init__.py │ │ ├── base.py │ │ ├── paddle_backend.py │ │ └── result.py │ │ │ ├── llm/ │ │ ├── __init__.py │ │ ├── base.py │ │ ├── transformers_backend.py │ │ └── prompts.py │ │ │ ├── models/ │ │ ├── manager.py │ │ ├── registry.py │ │ └── downloader.py │ │ │ ├── image/ │ │ ├── loader.py │ │ └── preprocessing.py │ │ │ ├── hardware/ │ │ └── detection.py │ │ │ ├── workers/ │ │ └── inference_worker.py │ │ │ └── utils/ │ ├── logging.py │ └── paths.py │ ├── tests/ │ ├── test_image_loading.py │ ├── test_clipboard.py │ ├── test_ocr_result.py │ ├── test_model_manager.py │ └── test_prompts.py │ └── assets/ └── icons/  
+
+You may improve this structure if there is a strong engineering reason. 
+
+Do not create unnecessary abstraction layers simply for the sake of abstraction. 
+
+ 
+
+ 
+
+24. Application Data Directory 
+
+Do not necessarily store large downloaded models directly inside the source checkout. 
+
+Implement a predictable application data directory. 
+
+For example: 
+
+~/.ocr-studio/ models/ cache/ logs/ settings/  
+
+On Windows use the appropriate user application-data directory. 
+
+On macOS use an appropriate Application Support location. 
+
+On Linux follow a sensible XDG-compatible location. 
+
+The repository's models/ directory should contain model metadata/documentation and optionally development/local models, while the runtime model cache can live in the user's application-data directory. 
+
+Document this clearly. 
+
+ 
+
+ 
+
+25. Settings 
+
+Add a lightweight settings system. 
+
+Persist: 
+
+    selected OCR language 
+
+    selected LLM 
+
+    AI enabled/disabled 
+
+    last zoom level 
+
+    window size 
+
+    splitter position 
+
+    preferred theme if implemented 
+
+Use Qt's: 
+
+QSettings  
+
+unless there is a compelling reason to use another approach. 
+
+ 
+
+ 
+
+26. Export 
+
+Provide: 
+
+Copy Save TXT Save Markdown  
+
+and, where AI output is valid structured data: 
+
+Save JSON  
+
+Do not force every output into JSON. 
+
+If the user asks the model for JSON, preserve the JSON exactly when valid. 
+
+If the output is invalid JSON, do not silently corrupt it. 
+
+ 
+
+ 
+
+27. OCR Confidence 
+
+If PaddleOCR provides confidence scores, preserve them internally. 
+
+Consider displaying a subtle status indicator: 
+
+OCR complete · 97.2% average confidence  
+
+Do not make the interface visually noisy. 
+
+Potentially provide a future "Show OCR regions" feature. 
+
+Design the internal data model so bounding boxes and confidence values are retained. 
+
+ 
+
+ 
+
+28. Optional OCR Overlay 
+
+Architect the image viewer so a future feature can draw OCR bounding boxes over the image. 
+
+Do not necessarily implement the full overlay in version 1, but make the design compatible with: 
+
+OCR text region ↓ bounding box ↓ highlight on image  
+
+This will be valuable for debugging OCR quality. 
+
+ 
+
+ 
+
+29. Preprocessing 
+
+Implement sensible optional image preprocessing. 
+
+Potential operations: 
+
+    automatic orientation 
+
+    grayscale 
+
+    contrast enhancement 
+
+    sharpening 
+
+    deskew 
+
+    resize for OCR 
+
+    denoise 
+
+Do not aggressively alter images by default. 
+
+Provide a simple setting: 
+
+Image preprocessing: [Auto ▼]  
+
+Possible modes: 
+
+Auto Original Document Low-light  
+
+Only implement modes that actually improve OCR reliability. 
+
+Do not add fake controls. 
+
+ 
+
+ 
+
+30. UI State 
+
+The application should have sensible empty states. 
+
+Before an image is loaded: 
+
+Drop an image here or Upload an image / Paste from clipboard  
+
+After image loading: 
+
+Ready for OCR  
+
+During OCR: 
+
+Recognizing...  
+
+After OCR: 
+
+OCR complete  
+
+During AI processing: 
+
+Processing with local AI...  
+
+ 
+
+31. Keyboard Shortcuts 
+
+Implement useful shortcuts: 
+
+Ctrl/Cmd + O Open image Ctrl/Cmd + V Paste image Ctrl/Cmd + S Save result Ctrl/Cmd + C Copy selected text Ctrl/Cmd + + Zoom in Ctrl/Cmd + - Zoom out Ctrl/Cmd + 0 Fit/100%  
+
+Use platform-appropriate Qt shortcuts. 
+
+ 
+
+ 
+
+32. Drag and Drop 
+
+Allow users to drag image files directly onto the application. 
+
+The entire main window or image area should accept dropped images. 
+
+Reject unsupported files gracefully. 
+
+ 
+
+ 
+
+33. README 
+
+Create a professional README. 
+
+It must explain: 
+
+What it is 
+
+A local-first desktop OCR application built with PyQt6 and PaddleOCR. 
+
+Features 
+
+Include: 
+
+    multilingual OCR 
+
+    English 
+
+    French 
+
+    Dutch 
+
+    image upload 
+
+    clipboard image paste 
+
+    drag-and-drop 
+
+    zooming 
+
+    editable OCR output 
+
+    optional local AI processing 
+
+    custom AI instructions 
+
+    model manager 
+
+    offline operation after model download 
+
+    CPU support 
+
+    hardware acceleration where available 
+
+    cross-platform support 
+
+Architecture 
+
+Explain: 
+
+PyQt6 GUI ↓ OCR abstraction ↓ PaddleOCR / PP-OCRv5 ↓ OCR result ↓ optional local VLM ↓ formatted result  
+
+Installation 
+
+Give precise instructions for: 
+
+macOS Apple Silicon 
+
+Windows 
+
+Linux 
+
+Do not invent commands. 
+
+Use the actual dependency installation process for the versions selected. 
+
+First Run 
+
+Explain model downloading. 
+
+Usage 
+
+Give a simple workflow. 
+
+AI Instructions 
+
+Give examples. 
+
+Models 
+
+Explain where models come from and where they are stored. 
+
+Offline operation 
+
+Explain that once the required models are installed, normal OCR/AI processing can operate without internet access. 
+
+Hardware acceleration 
+
+Explain CPU, CUDA and Apple Silicon support. 
+
+Troubleshooting 
+
+Include common issues. 
+
+License 
+
+Clearly explain application and third-party/model licenses. 
+
+ 
+
+ 
+
+34. GitHub Quality 
+
+The project must be suitable for public GitHub publication. 
+
+Include: 
+
+.gitignore LICENSE README.md THIRD_PARTY_LICENSES.md  
+
+Also consider: 
+
+CONTRIBUTING.md  
+
+and: 
+
+.github/ workflows/  
+
+with CI that at least performs: 
+
+    syntax checks 
+
+    import checks 
+
+    unit tests 
+
+    basic linting 
+
+Do not require actual ML inference during every CI run if the model download would make CI impractical. 
+
+ 
+
+ 
+
+35. Testing 
+
+Write meaningful tests. 
+
+At minimum test: 
+
+    image loading 
+
+    unsupported image handling 
+
+    clipboard image extraction 
+
+    zoom state 
+
+    model path resolution 
+
+    model manager 
+
+    OCR result parsing 
+
+    prompt construction 
+
+    settings persistence 
+
+    language mapping 
+
+Mock expensive ML inference in unit tests. 
+
+Do not download multi-gigabyte models during ordinary unit tests. 
+
+ 
+
+ 
+
+36. Dependency Discipline 
+
+Keep dependencies minimal. 
+
+Do not install packages merely because they might be useful later. 
+
+Core dependencies should be roughly in these categories: 
+
+PyQt6 Pillow PaddlePaddle PaddleOCR  
+
+Add Transformers/PyTorch and related dependencies for the optional LLM layer. 
+
+Consider whether optional AI dependencies should be installed separately so that users who only want OCR don't need to install large ML stacks. 
+
+If a single requirements.txt is required by the project, keep it functional, but architect the application so the AI layer can be disabled. 
+
+Avoid dependencies that make macOS ARM64 support fragile. 
+
+ 
+
+ 
+
+37. Important Dependency Caveat 
+
+Do not blindly assume that every package has identical wheels for: 
+
+macOS ARM64 Windows x86-64 Linux x86-64  
+
+Before finalizing requirements.txt, verify actual wheel availability. 
+
+If a dependency is platform-specific, document it. 
+
+Prefer Python versions that have broad support. 
+
+Do not introduce OpenCV unless it is genuinely required. Pillow + Qt can handle much of the basic image handling. 
+
+ 
+
+ 
+
+38. LLM Prompt Architecture 
+
+Create a dedicated prompt builder. 
+
+Example conceptual structure: 
+
+system_prompt = """ You are a document-processing assistant. The OCR text may contain recognition errors. Do not invent information. Preserve factual content unless explicitly asked to transform it. """ user_content = { "ocr_text": ocr_text, "instruction": user_instruction, }  
+
+For vision-enabled processing, include the original image separately. 
+
+The user instruction should control formatting/transformation but should not cause the model to fabricate missing content. 
+
+For example, if the user says: 
+
+Convert this to JSON  
+
+the model should transform the OCR result. 
+
+It should not invent missing fields. 
+
+ 
+
+ 
+
+39. LLM Output Handling 
+
+Do not automatically "correct" every model response. 
+
+Display exactly what the selected AI model returns unless an explicit output parser is being used. 
+
+If structured output is requested: 
+
+JSON Markdown CSV  
+
+provide appropriate handling. 
+
+Where possible, validate JSON before enabling "Save JSON". 
+
+ 
+
+ 
+
+40. Model Download UX 
+
+If a required model is missing and the user presses OCR: 
+
+Show: 
+
+This OCR model is not installed. Download it now?  
+
+Then: 
+
+Downloading model... [██████████████░░░░] 72%  
+
+After download: 
+
+Model ready.  
+
+Do not make the user manually hunt through Hugging Face directories. 
+
+ 
+
+ 
+
+41. Application Startup 
+
+Startup should be fast. 
+
+Do NOT initialize: 
+
+PaddleOCR Gemma PyTorch  
+
+unless needed. 
+
+Instead: 
+
+Launch ↓ GUI appears ↓ User loads image ↓ OCR backend initializes ↓ OCR runs  
+
+This is particularly important on machines with limited RAM. 
+
+ 
+
+ 
+
+42. Memory Management 
+
+Be careful with large images. 
+
+A 10 MB compressed TIFF can become hundreds of MB when decoded. 
+
+Implement sensible image dimension safeguards. 
+
+Do not arbitrarily reject high-resolution images, but avoid creating unnecessary duplicate copies. 
+
+For LLM processing, resize images to appropriate model input dimensions when required. 
+
+Keep the original image available for OCR and export. 
+
+ 
+
+ 
+
+43. Logging 
+
+Use Python's standard logging module. 
+
+Log to a user-accessible file. 
+
+Example: 
+
+~/.ocr-studio/logs/app.log  
+
+or the platform equivalent. 
+
+Log: 
+
+    application startup 
+
+    backend initialization 
+
+    model loading 
+
+    model downloads 
+
+    OCR errors 
+
+    AI errors 
+
+Do not log image contents or OCR text by default because OCR data may contain sensitive information. 
+
+ 
+
+ 
+
+44. Accessibility 
+
+Use accessible labels. 
+
+Buttons must have meaningful names. 
+
+Do not communicate information exclusively through color. 
+
+Keyboard navigation should work. 
+
+The application should remain usable at reasonable font scaling. 
+
+ 
+
+ 
+
+45. Final UX Goal 
+
+The finished application should feel like: 
+
+Open image ↓ OCR happens locally ↓ Text appears immediately ↓ Optionally tell local AI what to do with it ↓ Copy/save result  
+
+The user should not need to understand: 
+
+    PaddlePaddle 
+
+    Transformers 
+
+    PyTorch 
+
+    model repositories 
+
+    CUDA 
+
+    Python internals 
+
+unless they want advanced configuration. 
+
+The complexity belongs underneath the hood. 
+
+ 
+
+ 
+
+46. Engineering Principles 
+
+Prioritize: 
+
+    OCR accuracy 
+
+    multilingual support 
+
+    cross-platform reliability 
+
+    responsive GUI 
+
+    local/private processing 
+
+    minimal installation friction 
+
+    maintainable architecture 
+
+    clear licensing 
+
+    graceful hardware fallback 
+
+    future extensibility 
+
+Do not optimize for the smallest possible source code. 
+
+Optimize for a project another developer can understand and maintain two years from now. 
+
+ 
+
+ 
+
+47. Research Requirement 
+
+Before implementing, verify the current versions and compatibility of: 
+
+    PyQt6 
+
+    PaddlePaddle 
+
+    PaddleOCR 
+
+    PP-OCRv5 
+
+    Transformers 
+
+    PyTorch 
+
+    Gemma 3 
+
+    any additional model dependencies 
+
+Use official documentation/repositories as the primary sources. 
+
+Do not rely on old blog posts for installation instructions. 
+
+Pay particular attention to: 
+
+    macOS ARM64 wheels 
+
+    Windows wheels 
+
+    Linux wheels 
+
+    Python version compatibility 
+
+    model licensing 
+
+    model download mechanisms 
+
+If a proposed dependency compromises one of the target platforms, find a better alternative. 
+
+ 
+
+ 
+
+48. Deliverables 
+
+Produce a complete working repository, not merely snippets. 
+
+The final repository must contain: 
+
+Working PyQt6 GUI Working image upload Working clipboard image paste Working drag/drop Working zoom Working PaddleOCR integration English OCR French OCR Dutch OCR Additional multilingual OCR where supported Editable OCR output Copy/save functionality Optional local LLM integration AI instructions textbox Model manager Cross-platform path handling Settings Logging Tests requirements.txt README.md LICENSE THIRD_PARTY_LICENSES.md .gitignore  
+
+The application should run with: 
+
+python app.py  
+
+after the documented installation steps. 
+
+ 
+
+ 
+
+49. Definition of Done 
+
+Do not consider the project complete merely because it launches. 
+
+It is complete only when: 
+
+    an image can be uploaded 
+
+    an image can be pasted from clipboard 
+
+    an image can be dragged onto the window 
+
+    the image can be zoomed 
+
+    OCR runs without freezing the GUI 
+
+    English OCR works 
+
+    French OCR works 
+
+    Dutch OCR works 
+
+    OCR text appears in the right pane 
+
+    OCR text can be edited 
+
+    OCR text can be copied 
+
+    OCR text can be saved 
+
+    AI instructions can be entered 
+
+    optional local AI processing works 
+
+    missing models can be downloaded 
+
+    already-downloaded models are reused 
+
+    the application works without the AI model installed 
+
+    CPU fallback works 
+
+    macOS ARM64 is supported 
+
+    Windows is supported 
+
+    Linux is supported 
+
+    errors are handled gracefully 
+
+    README instructions are accurate 
+
+    licenses are documented 
+
+    tests pass 
+
+Before declaring success, perform a final code review specifically for: 
+
+    GUI thread blocking 
+
+    platform-specific paths 
+
+    dependency compatibility 
+
+    missing imports 
+
+    model download failures 
+
+    clipboard behavior 
+
+    memory leaks 
+
+    incorrect licensing claims 
+
+    hard-coded paths 
+
+    accidental network calls 
+
+    unnecessary dependencies 
+
+    model initialization at startup 
+
+    failure when optional LLM dependencies are unavailable 
+
+Build the application as a real open-source desktop product, not as a proof-of-concept. 

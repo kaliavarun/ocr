@@ -1,0 +1,23 @@
+# Core Application Dependencies
+PyQt6>=6.6.0
+Pillow>=10.0.0
+numpy>=1.24.0
+
+# Core OCR Engine Dependencies (CPU-Only)
+# Standard PyPI install: pip install paddlepaddle paddleocr
+paddlepaddle>=3.0.0; sys_platform != 'darwin'
+paddleocr>=3.7.0
+
+# Optional Local AI / Vision-Language Model Layer (CPU-Only)
+# Standard PyPI CPU install: pip install torch torchvision transformers huggingface_hub accelerate llama-cpp-python gguf
+torch>=2.2.0
+torchvision>=0.17.0
+transformers>=5.10.1
+huggingface_hub>=0.20.0
+accelerate>=0.26.0
+llama-cpp-python>=0.2.80
+gguf>=0.10.0
+
+# Development & Testing Dependencies
+pytest>=8.0.0
+ruff>=0.2.0
