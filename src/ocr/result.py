@@ -2,7 +2,7 @@
 Structured OCR result data models.
 
 Preserves bounding boxes, confidence scores, and reading order so that
-downstream consumers (LLM, export, overlay) can use rich OCR metadata
+downstream consumers (AI processing, export, overlay) can use rich OCR metadata
 rather than a flat string.
 """
 

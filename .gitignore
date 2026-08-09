@@ -39,9 +39,6 @@ models/paddleocr/
 models/llm/
 !models/README.md
 
-# PaddleOCR auto-downloaded models
-~/.paddleocr/
-
 # Application data directory (runtime)
 .ocr-studio/
 

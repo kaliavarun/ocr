@@ -15,6 +15,7 @@ import numpy as np
 from PIL import Image as PILImage
 from PyQt6.QtCore import QThread, pyqtSignal
 
+from src.llm.openai_backend import OpenAICompatBackend
 from src.ocr.base import OCRBackend
 
 log = logging.getLogger(__name__)
@@ -65,10 +66,13 @@ class OCRWorker(QThread):
             self.error.emit(msg)
 
 
-# ── LLM Worker ───────────────────────────────────────────────────
+# ── AI (API) Worker ──────────────────────────────────────────────
 
-class LLMWorker(QThread):
-    """Run LLM inference on a background thread.
+class AIWorker(QThread):
+    """Call the configured OpenAI-compatible API on a background thread.
+
+    The call only runs after local OCR has produced text — the worker
+    receives the OCR output as input and never initiates OCR itself.
 
     Signals:
         started     — emitted when processing begins
@@ -82,11 +86,10 @@ class LLMWorker(QThread):
 
     def __init__(
         self,
-        backend: LLMBackend,  # noqa: F821
+        backend: OpenAICompatBackend,
         ocr_text: str,
         instruction: str,
         image: PILImage.Image | None = None,
-        model_id: str | None = None,
         parent=None,
     ) -> None:
         super().__init__(parent)
@@ -94,18 +97,10 @@ class LLMWorker(QThread):
         self._ocr_text = ocr_text
         self._instruction = instruction
         self._image = image
-        self._model_id = model_id
 
     def run(self) -> None:
         try:
             self.started.emit()
-
-            # Load model if not already loaded (or if switching)
-            if self._model_id and (
-                not self._backend.is_loaded()
-                or self._backend.current_model_id() != self._model_id
-            ):
-                self._backend.load_model(self._model_id)
 
             if self._image is not None:
                 result = self._backend.process_with_image(
@@ -120,43 +115,5 @@ class LLMWorker(QThread):
 
         except Exception as exc:
             msg = str(exc)
-            log.error("LLM worker error: %s\n%s", msg, traceback.format_exc())
+            log.error("AI worker error: %s\n%s", msg, traceback.format_exc())
             self.error.emit(msg)
-
-
-# ── Model Download Worker ────────────────────────────────────────
-
-class ModelDownloadWorker(QThread):
-    """Download a model on a background thread.
-
-    Signals:
-        progress    — (model_id, percent)
-        finished    — (model_id)
-        error       — (model_id, error_message)
-    """
-
-    progress = pyqtSignal(str, int)
-    finished = pyqtSignal(str)
-    error = pyqtSignal(str, str)
-
-    def __init__(self, model_manager: ModelManager,  # noqa: F821
-                 model_id: str, parent=None) -> None:
-        super().__init__(parent)
-        self._manager = model_manager
-        self._model_id = model_id
-
-    def run(self) -> None:
-        try:
-            # Connect downloader signals to our signals
-            dl = self._manager.downloader
-            dl.progress.connect(self.progress.emit)
-            dl.finished.connect(self.finished.emit)
-            dl.error.connect(self.error.emit)
-
-            self._manager.download_llm(self._model_id)
-
-        except Exception as exc:
-            msg = str(exc)
-            log.error("Download worker error: %s\n%s",
-                      msg, traceback.format_exc())
-            self.error.emit(self._model_id, msg)

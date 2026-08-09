@@ -1,6 +1,6 @@
 # Third-Party Licenses
 
-OCR Studio uses the following third-party libraries and models.
+OCR Studio uses the following third-party libraries and services.
 Each has its own license terms, documented below.
 
 ---
@@ -37,30 +37,18 @@ See [LICENSE](./LICENSE) for the full text.
   If you intend to distribute OCR Studio under a non-GPL-compatible license,
   you must obtain a commercial PyQt6 license.
 
-### PyTorch
-
-- **Project**: [pytorch/pytorch](https://github.com/pytorch/pytorch)
-- **License**: BSD-3-Clause License
-- **Usage**: Optional. Deep learning framework for LLM inference.
-- **Note**: Only required when using the optional AI processing features.
-
-### Hugging Face Transformers
-
-- **Project**: [huggingface/transformers](https://github.com/huggingface/transformers)
-- **License**: Apache License 2.0
-- **Usage**: Optional. Model loading and inference for local LLM processing.
-
 ### Pillow (PIL Fork)
 
 - **Project**: [python-pillow/Pillow](https://github.com/python-pillow/Pillow)
 - **License**: Historical Permission Notice and Disclaimer (HPND)
 - **Usage**: Image loading, format conversion, and preprocessing.
 
-### huggingface_hub
+### OpenAI Python SDK
 
-- **Project**: [huggingface/huggingface_hub](https://github.com/huggingface/huggingface_hub)
+- **Project**: [openai/openai-python](https://github.com/openai/openai-python)
 - **License**: Apache License 2.0
-- **Usage**: Optional. Model downloading from Hugging Face Hub.
+- **Usage**: Optional. Client library for the AI processing layer, which talks
+  to an OpenAI-compatible chat completions API (any endpoint you configure).
 
 ---
 
@@ -74,16 +62,20 @@ See [LICENSE](./LICENSE) for the full text.
 - **Note**: Models are downloaded on first use and cached locally. They are
   not redistributed with this application.
 
-### Google Gemma 4 E4B / 12B
+---
 
-- **Source**: [Hugging Face Hub](https://huggingface.co/google/gemma-4-E4B-it)
-- **License**: Apache License 2.0
-- **Note**: Gemma 4 models are released under the Apache 2.0 license. Users
-  must accept the model license terms on Hugging Face before downloading.
-  Models are downloaded on first use and are not redistributed with this
-  application. Earlier Gemma 3 models use a different, more restrictive
-  Google Terms of Use license — refer to the specific model card if using
-  Gemma 3 variants.
+## Services
+
+### OpenAI-Compatible AI API (optional)
+
+- **Usage**: The optional AI processing layer sends OCR text (and optionally a
+  downscaled copy of the image) to an OpenAI-compatible chat completions
+  endpoint of the user's choosing — OpenAI, LM Studio, Ollama, vLLM, or any
+  other compatible server.
+- **Note**: This exits local-first operation and is enabled only when the user
+  explicitly configures an endpoint in Settings and clicks **Process with AI**.
+  The license terms of the provider and model served by that endpoint apply to
+  any use of it. No AI call is ever made during plain OCR operation.
 
 ---
 
@@ -96,8 +88,5 @@ See [LICENSE](./LICENSE) for the full text.
 | PaddlePaddle | Apache 2.0 | Yes |
 | PyQt6 | GPLv3 / Commercial | Yes |
 | Pillow | HPND | Yes |
-| PyTorch | BSD-3-Clause | Optional (AI) |
-| Transformers | Apache 2.0 | Optional (AI) |
-| huggingface_hub | Apache 2.0 | Optional (AI) |
+| OpenAI Python SDK | Apache 2.0 | Optional (AI) |
 | PP-OCRv6 models | Apache 2.0 | Yes (downloaded) |
-| Gemma 4 models | Apache 2.0 | Optional (downloaded) |

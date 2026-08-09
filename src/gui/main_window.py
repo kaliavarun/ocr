@@ -5,9 +5,9 @@ Assembles the complete application UI:
   • Two-pane resizable splitter (Left: ImageViewer, Right: OCRPanel)
   • Top Toolbar (Upload, Paste, Zoom -, 100%, Zoom +)
   • Bottom Controls (Language Selector, Run OCR, AIPanel)
-  • Menu bar (File, Edit, View, Tools, Help)
-  • Status bar displaying hardware compute acceleration and state
-  • Off-thread OCR & LLM worker management (non-freezing GUI)
+  • Menu bar (File, Edit, Settings, Help)
+  • Status bar displaying CPU hardware info and state
+  • Off-thread OCR & AI worker management (non-freezing GUI)
   • Clipboard image paste handling & keyboard shortcuts
   • State persistence via QSettings
 """
@@ -35,17 +35,15 @@ from PyQt6.QtWidgets import (
 
 from src.gui.ai_panel import AIPanel
 from src.gui.image_viewer import ImageViewer
-from src.gui.model_dialog import ModelManagerDialog
 from src.gui.ocr_panel import OCRPanel
 from src.gui.settings_dialog import SettingsDialog
 from src.gui.styles import APP_STYLESHEET
 from src.gui.widgets import SearchableComboBox
 from src.hardware.detection import detect_hardware
 from src.image.preprocessing import PreprocessMode, preprocess
-from src.llm.transformers_backend import TransformersBackend, is_transformers_available
-from src.models.manager import ModelManager
+from src.llm.openai_backend import APIConfig, OpenAICompatBackend
 from src.ocr.paddle_backend import PaddleOCRBackend
-from src.workers.inference_worker import LLMWorker, OCRWorker
+from src.workers.inference_worker import AIWorker, OCRWorker
 
 log = logging.getLogger(__name__)
 
@@ -60,22 +58,21 @@ class MainWindow(QMainWindow):
 
         # Core Backends
         self._ocr_backend = PaddleOCRBackend()
-        self._llm_backend = TransformersBackend() if is_transformers_available() else None
-        self._model_manager = ModelManager()
+        self._ai_backend = OpenAICompatBackend()
         self._preprocess_mode = PreprocessMode.AUTO
 
         # Workers
         self._ocr_worker: OCRWorker | None = None
-        self._llm_worker: LLMWorker | None = None
+        self._ai_worker: AIWorker | None = None
 
         # Settings
         self._settings = QSettings("OCRStudio", "OCRStudioApp")
+        self._load_ai_config()
 
         # UI Setup
         self.setStyleSheet(APP_STYLESHEET)
         self._setup_ui()
         self._setup_menus()
-        self._setup_shortcuts()
         self._restore_settings()
 
     def _setup_ui(self) -> None:
@@ -171,13 +168,6 @@ class MainWindow(QMainWindow):
 
         # AI Panel
         self.ai_panel = AIPanel()
-        if self._llm_backend:
-            self.ai_panel.set_available_models(self._llm_backend.available_models())
-        else:
-            self.ai_panel.set_ai_enabled(False)
-            self.ai_panel.setEnabled(False)
-            self.ai_panel.setToolTip("PyTorch/Transformers not installed — AI layer disabled")
-
         self.ai_panel.process_requested.connect(self.run_ai_processing)
         bottom_layout.addWidget(self.ai_panel)
 
@@ -193,7 +183,7 @@ class MainWindow(QMainWindow):
 
         self.statusBar.showMessage("Ready. Load an image to begin.")
 
-    # ── Menus & Shortcuts ────────────────────────────────────────
+    # ── Menus ─────────────────────────────────────────────────────
 
     def _setup_menus(self) -> None:
         mb = self.menuBar()
@@ -232,16 +222,12 @@ class MainWindow(QMainWindow):
         act_copy.triggered.connect(self.ocr_panel.copy_to_clipboard)
         menu_edit.addAction(act_copy)
 
-        # Tools Menu
-        menu_tools = mb.addMenu("&Tools")
+        # Settings Menu
+        menu_settings = mb.addMenu("&Settings")
 
-        act_models = QAction("&Model Manager...", self)
-        act_models.triggered.connect(self.open_model_manager)
-        menu_tools.addAction(act_models)
-
-        act_settings = QAction("&Settings...", self)
+        act_settings = QAction("&Preferences...", self)
         act_settings.triggered.connect(self.open_settings_dialog)
-        menu_tools.addAction(act_settings)
+        menu_settings.addAction(act_settings)
 
         # Help Menu
         menu_help = mb.addMenu("&Help")
@@ -249,10 +235,6 @@ class MainWindow(QMainWindow):
         act_about = QAction("&About OCR Studio", self)
         act_about.triggered.connect(self.show_about)
         menu_help.addAction(act_about)
-
-    def _setup_shortcuts(self) -> None:
-        # Standard Qt shortcuts already attached to QActions
-        pass
 
     # ── Image Operations ─────────────────────────────────────────
 
@@ -328,51 +310,38 @@ class MainWindow(QMainWindow):
         QMessageBox.critical(self, "OCR Error", f"OCR inference failed:\n{err_msg}")
 
     def run_ai_processing(self) -> None:
-        if not self._llm_backend:
-            QMessageBox.warning(self, "AI Processing", "AI processing layer is not available.")
-            return
-
+        # The API call always runs *after* local OCR has produced text —
+        # the OCR output is the input to the AI request.
         ocr_text = self.ocr_panel.text()
         if not ocr_text.strip():
             QMessageBox.information(self, "AI Processing", "Please run OCR first to get text output.")
             return
 
-        instruction = self.ai_panel.instruction()
-        model_id = self.ai_panel.selected_model_id()
-        include_image = self.ai_panel.include_image()
-
-        if not model_id:
-            QMessageBox.warning(self, "AI Processing", "Please select a valid AI model.")
-            return
-
-        # Check if model is downloaded
-        if not self._model_manager.is_installed(model_id):
-            ans = QMessageBox.question(
+        if not self._ai_backend.config.is_configured():
+            QMessageBox.information(
                 self,
-                "Model Not Downloaded",
-                f"The model '{model_id}' is not installed locally.\n\n"
-                "Would you like to open the Model Manager to download it now?",
-                QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
+                "AI Processing",
+                "The AI API is not configured yet.\n\n"
+                "Open Settings and set your API base URL, key, and model name.",
             )
-            if ans == QMessageBox.StandardButton.Yes:
-                self.open_model_manager()
             return
 
+        instruction = self.ai_panel.instruction()
+        include_image = self.ai_panel.include_image()
         source_img = self.image_viewer.get_pil_image() if include_image else None
 
-        self._set_busy(True, "Processing with local AI...")
+        self._set_busy(True, "Processing with AI API...")
 
-        self._llm_worker = LLMWorker(
-            self._llm_backend,
+        self._ai_worker = AIWorker(
+            self._ai_backend,
             ocr_text=ocr_text,
             instruction=instruction,
             image=source_img,
-            model_id=model_id,
             parent=self,
         )
-        self._llm_worker.finished.connect(self._on_ai_finished)
-        self._llm_worker.error.connect(self._on_ai_error)
-        self._llm_worker.start()
+        self._ai_worker.finished.connect(self._on_ai_finished)
+        self._ai_worker.error.connect(self._on_ai_error)
+        self._ai_worker.start()
 
     def _on_ai_finished(self, text: str) -> None:
         self._set_busy(False, "AI processing complete")
@@ -381,7 +350,7 @@ class MainWindow(QMainWindow):
     def _on_ai_error(self, err_msg: str) -> None:
         self._set_busy(False, "AI processing failed")
         log.error("AI error: %s", err_msg)
-        QMessageBox.critical(self, "AI Error", f"Local AI processing failed:\n{err_msg}")
+        QMessageBox.critical(self, "AI Error", f"AI processing failed:\n{err_msg}")
 
     def _set_busy(self, busy: bool, message: str) -> None:
         self.btn_run_ocr.setEnabled(not busy and self.image_viewer.has_image())
@@ -399,11 +368,17 @@ class MainWindow(QMainWindow):
         dlg.set_preprocess_mode(self._preprocess_mode)
         if dlg.exec() == SettingsDialog.DialogCode.Accepted:
             self._preprocess_mode = dlg.current_preprocess_mode()
+            self._load_ai_config()
             self.statusBar.showMessage(f"Preprocessing set to: {self._preprocess_mode.value}")
 
-    def open_model_manager(self) -> None:
-        dlg = ModelManagerDialog(self._model_manager, self)
-        dlg.exec()
+    def _load_ai_config(self) -> None:
+        """Load AI API connection settings and apply them to the backend."""
+        config = APIConfig(
+            api_key=str(self._settings.value("ai/api_key", "", str)),
+            base_url=str(self._settings.value("ai/base_url", APIConfig().base_url)),
+            model=str(self._settings.value("ai/model", APIConfig().model)),
+        )
+        self._ai_backend.configure(config)
 
     def show_about(self) -> None:
         QMessageBox.about(
@@ -412,7 +387,7 @@ class MainWindow(QMainWindow):
             "<h3>OCR Studio</h3>"
             "<p>A local-first, privacy-focused desktop OCR & document processing application.</p>"
             "<p><b>Engine:</b> PaddleOCR PP-OCRv6<br>"
-            "<b>Optional AI:</b> Google Gemma 4<br>"
+            "<b>Optional AI:</b> OpenAI-compatible API<br>"
             "<b>GUI:</b> PyQt6</p>"
             "<p>Licensed under the MIT License.</p>",
         )

@@ -1,8 +1,9 @@
 """
-AI Instructions panel widget.
+AI Processing panel widget.
 
-Allows the user to specify custom instructions for optional local AI
-processing (Gemma 4). Supports text-only and vision+text modes.
+Allows the user to specify custom instructions sent to the configured
+OpenAI-compatible API after OCR completes. Supports text-only and
+optional vision (image + text) modes.
 """
 
 from __future__ import annotations
@@ -21,8 +22,6 @@ from PyQt6.QtWidgets import (
     QWidget,
 )
 
-from src.llm.base import ModelInfo
-
 log = logging.getLogger(__name__)
 
 EXAMPLE_INSTRUCTIONS = [
@@ -35,7 +34,7 @@ EXAMPLE_INSTRUCTIONS = [
 
 
 class AIPanel(QWidget):
-    """Bottom-right panel for configuring AI processing requests."""
+    """Panel for configuring AI processing requests."""
 
     # Signals
     process_requested = pyqtSignal()
@@ -52,13 +51,13 @@ class AIPanel(QWidget):
         # Header with AI enable toggle
         header_layout = QHBoxLayout()
 
-        title_label = QLabel("AI Instructions")
+        title_label = QLabel("AI Processing")
         title_label.setObjectName("label_section")
         header_layout.addWidget(title_label)
 
         header_layout.addStretch()
 
-        self.cb_enable_ai = QCheckBox("Enable AI Layer")
+        self.cb_enable_ai = QCheckBox("Enable AI")
         self.cb_enable_ai.setChecked(True)
         self.cb_enable_ai.toggled.connect(self._on_ai_toggled)
         header_layout.addWidget(self.cb_enable_ai)
@@ -83,18 +82,11 @@ class AIPanel(QWidget):
         # Controls row
         ctrl_layout = QHBoxLayout()
 
-        # Model Selector
-        lbl_model = QLabel("Model:")
-        ctrl_layout.addWidget(lbl_model)
-
-        self.combo_models = QComboBox()
-        self.combo_models.setToolTip("Select the local Vision-Language Model")
-        ctrl_layout.addWidget(self.combo_models)
-
         # Vision checkbox
         self.cb_include_image = QCheckBox("Include image (Vision mode)")
         self.cb_include_image.setToolTip(
-            "Send source image along with text to resolve complex layout and ambiguous characters"
+            "Send the source image along with the OCR text — useful when the "
+            "configured model supports image input"
         )
         ctrl_layout.addWidget(self.cb_include_image)
 
@@ -111,7 +103,7 @@ class AIPanel(QWidget):
         # Process Button
         self.btn_process = QPushButton("Process with AI")
         self.btn_process.setObjectName("btn_process_ai")
-        self.btn_process.setToolTip("Run local LLM processing")
+        self.btn_process.setToolTip("Send OCR result to the configured AI API")
         self.btn_process.clicked.connect(self.process_requested.emit)
         ctrl_layout.addWidget(self.btn_process)
 
@@ -119,16 +111,6 @@ class AIPanel(QWidget):
         layout.addWidget(self.ai_container)
 
     # ── Logic ────────────────────────────────────────────────────
-
-    def set_available_models(self, models: list[ModelInfo]) -> None:
-        """Populate the model selection combo box."""
-        self.combo_models.clear()
-        for m in models:
-            self.combo_models.addItem(m.display_name, m.model_id)
-
-    def selected_model_id(self) -> str | None:
-        data = self.combo_models.currentData()
-        return str(data) if data is not None else None
 
     def instruction(self) -> str:
         return self.txt_instruction.toPlainText().strip()

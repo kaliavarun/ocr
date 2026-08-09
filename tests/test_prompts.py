@@ -30,8 +30,17 @@ def test_build_text_prompt_empty_instruction():
 def test_build_vision_prompt():
     ocr_text = "Receipt items..."
     instruction = "Extract itemized list"
+    data_url = "data:image/png;base64,AAAA"
 
-    messages = build_vision_prompt(ocr_text, instruction)
+    messages = build_vision_prompt(ocr_text, instruction, data_url)
     assert len(messages) == 2
     assert messages[0]["content"] == VISION_SYSTEM_PROMPT
-    assert "Receipt items..." in messages[1]["content"]
+
+    parts = messages[1]["content"]
+    assert isinstance(parts, list)
+    assert parts[0]["type"] == "text"
+    assert "Receipt items..." in parts[0]["text"]
+
+    image_part = parts[1]
+    assert image_part["type"] == "image_url"
+    assert image_part["image_url"]["url"] == data_url

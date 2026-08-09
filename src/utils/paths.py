@@ -55,38 +55,8 @@ class AppPaths:
     # ── Sub-directories ──────────────────────────────────────────
 
     @classmethod
-    def models_dir(cls) -> Path:
-        p = cls.root() / "models"
-        p.mkdir(parents=True, exist_ok=True)
-        return p
-
-    @classmethod
-    def paddleocr_models_dir(cls) -> Path:
-        p = cls.models_dir() / "paddleocr"
-        p.mkdir(parents=True, exist_ok=True)
-        return p
-
-    @classmethod
-    def llm_models_dir(cls) -> Path:
-        p = cls.models_dir() / "llm"
-        p.mkdir(parents=True, exist_ok=True)
-        return p
-
-    @classmethod
-    def cache_dir(cls) -> Path:
-        p = cls.root() / "cache"
-        p.mkdir(parents=True, exist_ok=True)
-        return p
-
-    @classmethod
     def logs_dir(cls) -> Path:
         p = cls.root() / "logs"
-        p.mkdir(parents=True, exist_ok=True)
-        return p
-
-    @classmethod
-    def settings_dir(cls) -> Path:
-        p = cls.root() / "settings"
         p.mkdir(parents=True, exist_ok=True)
         return p
 

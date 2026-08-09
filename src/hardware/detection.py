@@ -1,9 +1,8 @@
 """
-Hardware capability configuration.
+Hardware capability detection.
 
-Configured strictly for CPU-only operation across all operating systems.
-Bypasses GPU accelerators (CUDA / Apple Metal MPS) to ensure maximum
-portability, lower memory requirements, and predictable execution.
+OCR runs strictly on CPU (PaddlePaddle CPU build) across all operating
+systems. No GPU / CUDA / Apple Metal dependencies are required.
 """
 
 import logging
@@ -24,9 +23,7 @@ class HardwareInfo:
 
     device: ComputeDevice
     device_name: str          # Always "CPU"
-    gpu_name: str | None      # Always None
     cpu_arch: str             # e.g. "arm64", "x86_64"
-    torch_available: bool
 
     @property
     def display_string(self) -> str:
@@ -37,24 +34,9 @@ class HardwareInfo:
 def detect_hardware() -> HardwareInfo:
     """Return a `HardwareInfo` snapshot configured strictly for CPU execution."""
     cpu_arch = platform.machine() or "unknown"
-    torch_available = False
-
-    try:
-        import torch  # noqa: F401
-        torch_available = True
-    except ImportError:
-        log.info("PyTorch not installed — AI features unavailable")
-
     log.info("Compute device: CPU (%s)", cpu_arch)
     return HardwareInfo(
         device=ComputeDevice.CPU,
         device_name="CPU",
-        gpu_name=None,
         cpu_arch=cpu_arch,
-        torch_available=torch_available,
     )
-
-
-def get_torch_device_string(hw: HardwareInfo | None = None) -> str:
-    """Return PyTorch device string. Always returns 'cpu'."""
-    return "cpu"

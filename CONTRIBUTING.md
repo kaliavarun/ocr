@@ -30,9 +30,9 @@ Thank you for your interest in contributing to OCR Studio!
 
 ### Architecture
 
-- **GUI code** belongs in `src/gui/`. Do not import PaddleOCR or Transformers directly in GUI modules.
+- **GUI code** belongs in `src/gui/`. Do not import PaddleOCR directly in GUI modules.
 - **OCR logic** belongs in `src/ocr/`. Use the `OCRBackend` abstraction.
-- **LLM logic** belongs in `src/llm/`. Use the `LLMBackend` abstraction.
+- **AI API logic** belongs in `src/llm/`. Use the `OpenAICompatBackend` client.
 - **Heavy computation** must run off the GUI thread using workers in `src/workers/`.
 
 ### Testing

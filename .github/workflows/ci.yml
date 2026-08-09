@@ -31,7 +31,7 @@ jobs:
     - name: Install dependencies
       run: |
         python -m pip install --upgrade pip
-        pip install PyQt6 Pillow numpy pytest ruff
+        pip install PyQt6 Pillow numpy openai pytest ruff
 
     - name: Lint with ruff
       run: |

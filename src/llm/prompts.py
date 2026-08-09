@@ -3,6 +3,9 @@ Prompt construction for LLM-based document processing.
 
 Separates system instructions, OCR content, and user instructions
 into distinct roles to avoid confusion and reduce hallucination.
+
+Messages are built in the OpenAI Chat Completions format so they can
+be sent to any OpenAI-compatible API endpoint.
 """
 
 from __future__ import annotations
@@ -46,46 +49,43 @@ Rules:
   explicitly asks for translation.
 """
 
+DEFAULT_INSTRUCTION = "Clean up any obvious OCR errors and return the text."
 
-def build_text_prompt(ocr_text: str, instruction: str) -> list[dict[str, str]]:
-    """Build a message list for text-only LLM processing.
 
-    Returns a list of role/content dicts compatible with the
-    Transformers chat template format.
-    """
-    instruction = instruction.strip()
-    if not instruction:
-        instruction = "Clean up any obvious OCR errors and return the text."
+def _user_text(ocr_text: str, instruction: str) -> str:
+    instruction = instruction.strip() or DEFAULT_INSTRUCTION
+    return f"## OCR Text\n\n{ocr_text}\n\n## Instruction\n\n{instruction}"
 
-    user_content = (
-        f"## OCR Text\n\n{ocr_text}\n\n"
-        f"## Instruction\n\n{instruction}"
-    )
 
+def build_text_prompt(ocr_text: str, instruction: str) -> list[dict]:
+    """Build Chat Completions messages for text-only processing."""
     return [
         {"role": "system", "content": SYSTEM_PROMPT},
-        {"role": "user", "content": user_content},
+        {"role": "user", "content": _user_text(ocr_text, instruction)},
     ]
 
 
-def build_vision_prompt(ocr_text: str, instruction: str) -> list[dict]:
-    """Build a message list for vision + text LLM processing.
+def build_vision_prompt(
+    ocr_text: str,
+    instruction: str,
+    image_data_url: str,
+) -> list[dict]:
+    """Build Chat Completions messages for vision + text processing.
 
-    The image must be inserted into the first user message by the
-    backend (since image representation varies by framework).
-    This function returns the text portions; the backend is responsible
-    for inserting the image in the appropriate format.
+    The image is embedded in the first user message as a data URL
+    (``data:image/...;base64,...``) which OpenAI-compatible endpoints
+    accept via the ``image_url`` content part.
     """
-    instruction = instruction.strip()
-    if not instruction:
-        instruction = "Clean up any obvious OCR errors and return the text."
-
-    user_text = (
-        f"## OCR Text\n\n{ocr_text}\n\n"
-        f"## Instruction\n\n{instruction}"
-    )
-
     return [
         {"role": "system", "content": VISION_SYSTEM_PROMPT},
-        {"role": "user", "content": user_text},
+        {
+            "role": "user",
+            "content": [
+                {"type": "text", "text": _user_text(ocr_text, instruction)},
+                {
+                    "type": "image_url",
+                    "image_url": {"url": image_data_url},
+                },
+            ],
+        },
     ]

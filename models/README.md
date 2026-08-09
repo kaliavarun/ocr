@@ -1,18 +1,17 @@
 # Model Directory Documentation
 
-This directory contains metadata and local development models for OCR Studio.
+This directory is reserved for local development models.
 
-## Storage Philosophy
+## Storage
 
-1. **OCR Models (PP-OCRv6)**:
-   - Auto-managed by the PaddleOCR library.
-   - Downloaded on first run and cached in `~/.paddleocr/` (or OS equivalent).
+**OCR models (PP-OCRv6)** are auto-managed by the PaddleOCR library:
+downloaded on first use and cached in `~/.paddleocr/` (or OS equivalent).
+They are not redistributed with the repository.
 
-2. **Local Vision-Language Models (Gemma 4)**:
-   - Downloaded on-demand via the application's Model Manager.
-   - Cached in the platform-specific user application data directory:
-     - **macOS**: `~/Library/Application Support/OCR Studio/models/llm/`
-     - **Linux**: `~/.local/share/ocr-studio/models/llm/`
-     - **Windows**: `%APPDATA%\OCR Studio\models\llm\`
+## AI Layer
+
+The optional AI layer does **not** use local models. It calls an
+OpenAI-compatible chat completions endpoint that the user configures
+in **Settings → AI API** (base URL, API key, model name).
 
 Large binary model files are excluded from Git via `.gitignore`.
