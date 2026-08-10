@@ -2,7 +2,7 @@
 
 A cross-platform, local-first, privacy-focused desktop OCR and document-processing application built with **Python 3.12** and **PyQt6**.
 
-OCR runs **100% locally** with **PaddleOCR (PP-OCRv6)** — fast, offline text recognition across 50+ languages (English, French, Dutch, and more) — on standard CPU hardware. An optional AI layer can send the OCR result to any **OpenAI-compatible API** you configure (OpenAI, LM Studio, Ollama, vLLM, ...) for restructuring, formatting, extraction, or translation.
+OCR runs **100% locally** with **PaddleOCR (PP-OCRv4)** — fast, offline text recognition across 50+ languages (English, French, Dutch, and more) — on standard CPU hardware. An optional AI layer can send the OCR result to any **OpenAI-compatible API** you configure (OpenAI, LM Studio, Ollama, vLLM, ...) for restructuring, formatting, extraction, or translation.
 
 ---
 
@@ -10,7 +10,7 @@ OCR runs **100% locally** with **PaddleOCR (PP-OCRv6)** — fast, offline text r
 
 - 🔒 **Local OCR, Private by Default**: Document images are processed locally by PaddleOCR. Nothing is uploaded during OCR — no telemetry, no analytics.
 - 💻 **CPU-Only Baseline**: Runs reliably on standard CPU hardware across macOS, Windows, and Linux without GPU/CUDA dependencies.
-- 🌍 **Multilingual OCR**: Native support for **English**, **French**, **Dutch**, Simplified/Traditional Chinese, Japanese, and 46+ other Latin-script languages via PP-OCRv6's unified model.
+- 🌍 **Multilingual OCR**: Native support for **English**, **French**, **Dutch**, Simplified/Traditional Chinese, Japanese, and 46+ other Latin-script languages via PP-OCR's unified model.
 - 🖼️ **Flexible Image Input**:
   - Drag & drop image files directly into the application window
   - Paste image directly from system clipboard (`Ctrl+V` / `Cmd+V`)
@@ -34,10 +34,10 @@ OCR runs **100% locally** with **PaddleOCR (PP-OCRv6)** — fast, offline text r
                │                               │
        (Worker Threads)                (Worker Threads)
                ▼                               ▼
-    ┌─────────────────────┐         ┌─────────────────────────┐
-    │  PaddleOCRBackend   │         │  OpenAICompatBackend    │
-    │    (PP-OCRv6 CPU)   │         │ (any OpenAI-compatible  │
-    └──────────┬──────────┘         │        API endpoint)    │
+     ┌─────────────────────┐         ┌─────────────────────────┐
+     │  PaddleOCRBackend   │         │  OpenAICompatBackend    │
+     │    (PP-OCRv4 CPU)   │         │ (any OpenAI-compatible  │
+     └──────────┬──────────┘         │        API endpoint)    │
                │                     └────────────┬────────────┘
                ▼                                  ▼
         Structured OCR                   Formatted / Structured
@@ -130,7 +130,7 @@ python app.py
 
 ## Models & Data
 
-- **OCR Models**: PaddleOCR automatically downloads the unified PP-OCRv6 weights on first use and caches them locally in `~/.paddleocr/` (or OS equivalent).
+- **OCR Models**: PaddleOCR models are **bundled in the repository** under `models/paddleocr/`. After `pip install`, no model download is required — OCR works fully offline. PaddleX is configured (via `PADDLE_PDX_CACHE_HOME`) to read exclusively from this directory; models are never stored in the user's home directory.
 - **App Data**: Logs are stored in the platform-appropriate application data directory:
   - **macOS**: `~/Library/Application Support/OCR Studio/`
   - **Linux**: `~/.local/share/ocr-studio/` (XDG_DATA_HOME)
@@ -140,7 +140,7 @@ python app.py
 ### Offline Operation
 
 - Plain OCR operation is **100% offline** — no network calls are ever made during OCR.
-- The only network activity in the application is (a) PaddleOCR's automatic model download on first use and (b) the AI request you explicitly trigger via **Process with AI**.
+- The only network activity in the application is the AI request you explicitly trigger via **Process with AI** (if you configure an AI API endpoint).
 
 ### Privacy Notes
 
@@ -158,7 +158,6 @@ python app.py
 
 ## Troubleshooting
 
-- **OCR models fail to download on first run**: Ensure an internet connection for the initial PaddleOCR model download; afterwards OCR works offline.
 - **"AI API is not configured"**: Open **Settings → AI API** and set your base URL, API key (if required), and model name.
 - **AI request errors**: The full error is shown in a dialog and logged to the app log file. Verify your endpoint URL, key, and that the model name matches what your server exposes. Local endpoints such as LM Studio, Ollama, or vLLM usually accept an **empty API key** — the app sends a placeholder key that the server ignores.
 

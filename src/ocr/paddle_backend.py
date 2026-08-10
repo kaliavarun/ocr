@@ -1,5 +1,5 @@
 """
-PaddleOCR backend implementation (PP-OCRv4 / PP-OCRv6 CPU).
+PaddleOCR backend implementation (PP-OCRv4 / PP-OCRv5 CPU).
 
 Wraps the PaddleOCR library behind the OCRBackend abstraction.
 Lazy-initializes the engine on first OCR request and reuses it across
@@ -16,6 +16,11 @@ import numpy as np
 
 from src.ocr.base import OCRBackend
 from src.ocr.result import OCRResult, TextBlock
+from src.utils.paths import configure_paddle_cache
+
+# Redirect PaddleOCR model cache to the project directory *before* paddle
+# is imported — PaddleX reads PADDLE_PDX_CACHE_HOME at import time.
+configure_paddle_cache()
 
 log = logging.getLogger(__name__)
 

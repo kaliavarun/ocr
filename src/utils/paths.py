@@ -14,6 +14,25 @@ from pathlib import Path
 _APP_NAME = "OCR Studio"
 _APP_NAME_UNIX = "ocr-studio"
 
+# ── PaddleOCR model cache ─────────────────────────────────────────
+# Redirect all PaddleOCR / PaddleX model downloads to the project's
+# models directory so that models are never read from (or written to)
+# the user's home directory (~/.paddlex).
+_PROJECT_ROOT = Path(__file__).resolve().parent.parent.parent
+_PADDLE_CACHE_DIR = _PROJECT_ROOT / "models" / "paddleocr"
+
+
+def configure_paddle_cache() -> Path:
+    """Set ``PADDLE_PDX_CACHE_HOME`` so PaddleOCR stores models in the
+    project tree instead of the user's home directory.
+
+    Must be called **before** ``paddle`` / ``paddleocr`` are imported for
+    the first time (the cache dir is read at import time of
+    ``paddlex.utils.cache``).
+    """
+    os.environ["PADDLE_PDX_CACHE_HOME"] = str(_PADDLE_CACHE_DIR)
+    return _PADDLE_CACHE_DIR
+
 
 def _get_data_root() -> Path:
     """Return the platform-appropriate application data root directory."""

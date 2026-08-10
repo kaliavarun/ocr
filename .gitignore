@@ -34,8 +34,13 @@ desktop.ini
 *.log
 logs/
 
+# PaddleOCR model cache artifacts (managed by Paddlex at runtime)
+models/paddleocr/**/.gitattributes
+models/paddleocr/**/.cache/
+
 # Downloaded model artifacts (large binaries)
-models/paddleocr/
+# PaddleOCR models are now bundled in models/paddleocr/ and committed to git.
+# Only the optional AI-local LLM weights are excluded.
 models/llm/
 !models/README.md
 
