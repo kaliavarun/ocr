@@ -196,9 +196,11 @@ class OCRPanel(QWidget):
         )
 
         if not path_str:
+            log.info("Save cancelled by user")
             return
 
         path = Path(path_str)
+        log.info("Saving OCR output: %s (format=%s)", path.name, fmt)
         try:
             path.write_text(content, encoding="utf-8")
             self.status_label.setText(f"Saved to {path.name}")

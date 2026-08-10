@@ -100,6 +100,8 @@ class ImageViewer(QGraphicsView):
 
     def set_pil_image(self, pil_img: PILImage.Image) -> None:
         """Set the active PIL image and update the display."""
+        log.info("Setting image in viewer (%dx%d, mode=%s)",
+                 pil_img.width, pil_img.height, pil_img.mode)
         self._pil_image = pil_img.copy()
         qimg = pil_to_qimage(self._pil_image)
         pixmap = QPixmap.fromImage(qimg)
@@ -116,6 +118,7 @@ class ImageViewer(QGraphicsView):
 
     def clear(self) -> None:
         """Clear the current image."""
+        log.info("Clearing image viewer")
         self._pil_image = None
         self._pixmap_item = None
         self._scene.clear()

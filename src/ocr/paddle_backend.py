@@ -137,10 +137,12 @@ class PaddleOCRBackend(OCRBackend):
 
         last_exc: Exception | None = None
         for kwargs in init_kwargs_options:
+            log.debug("Trying PaddleOCR with kwargs: %s", kwargs)
             try:
+                log.info("Initialising PaddleOCR engine with %s", kwargs)
                 self._engine = PaddleOCR(**kwargs)
                 self._language = language
-                log.info("PaddleOCR ready (lang=%s, kwargs=%s)", language, kwargs)
+                log.info("PaddleOCR engine ready (lang=%s)", language)
                 return
             except Exception as exc:
                 last_exc = exc
@@ -155,13 +157,16 @@ class PaddleOCRBackend(OCRBackend):
             raise RuntimeError("PaddleOCR backend is not initialised. "
                                "Call initialize() first.")
 
+        log.debug("Running OCR inference on image shape %s", getattr(image, "shape", "?"))
         t0 = time.perf_counter()
         try:
             try:
                 raw = self._engine.ocr(image)
             except TypeError:
+                log.debug("Falling back to ocr(image, cls=True)")
                 raw = self._engine.ocr(image, cls=True)
         except Exception as exc:
+            log.error("PaddleOCR inference failed: %s", exc)
             raise RuntimeError(f"PaddleOCR inference failed: {exc}") from exc
         elapsed = time.perf_counter() - t0
 

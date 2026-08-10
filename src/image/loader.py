@@ -70,6 +70,8 @@ def load_from_qimage(qimage: QImage) -> PILImage.Image:
     """Convert a Qt QImage to a PIL Image without writing to disk."""
     from PyQt6.QtGui import QImage
 
+    log.info("Loading image from QImage (%dx%d)", qimage.width(), qimage.height())
+
     if qimage.isNull():
         raise ValueError("QImage is null — no image data")
 

@@ -50,14 +50,18 @@ class OCRWorker(QThread):
 
     def run(self) -> None:
         try:
+            log.info("OCRWorker started — language=%s", self._language)
             self.started.emit()
 
             # Initialise / switch language if needed
             if (not self._backend.is_initialized()
                     or self._backend.current_language() != self._language):
+                log.info("Initialising OCR backend for language: %s", self._language)
                 self._backend.initialize(self._language)
 
+            log.debug("Calling backend.recognize()")
             result = self._backend.recognize(self._image)
+            log.info("OCRWorker finished — %d blocks detected", len(result.blocks))
             self.finished.emit(result)
 
         except Exception as exc:
@@ -100,17 +104,21 @@ class AIWorker(QThread):
 
     def run(self) -> None:
         try:
+            log.info("AIWorker started — instruction=%r", self._instruction[:50])
             self.started.emit()
 
             if self._image is not None:
+                log.info("AI processing with vision mode (image included)")
                 result = self._backend.process_with_image(
                     self._image, self._ocr_text, self._instruction
                 )
             else:
+                log.info("AI processing text-only")
                 result = self._backend.process_text(
                     self._ocr_text, self._instruction
                 )
 
+            log.info("AIWorker finished — %d characters received", len(result))
             self.finished.emit(result)
 
         except Exception as exc:

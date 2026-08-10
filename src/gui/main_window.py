@@ -53,10 +53,12 @@ class MainWindow(QMainWindow):
 
     def __init__(self) -> None:
         super().__init__()
+        log.info("Initializing MainWindow")
         self.setWindowTitle("OCR Studio")
         self.setMinimumSize(950, 650)
 
         # Core Backends
+        log.info("Creating OCR backend")
         self._ocr_backend = PaddleOCRBackend()
         self._ai_backend = OpenAICompatBackend()
         self._preprocess_mode = PreprocessMode.AUTO
@@ -74,6 +76,7 @@ class MainWindow(QMainWindow):
         self._setup_ui()
         self._setup_menus()
         self._restore_settings()
+        log.info("MainWindow initialised — supported languages: %d", len(self._ocr_backend.supported_languages()))
 
     def _setup_ui(self) -> None:
         central_widget = QWidget()
@@ -239,6 +242,7 @@ class MainWindow(QMainWindow):
     # ── Image Operations ─────────────────────────────────────────
 
     def open_image_dialog(self) -> None:
+        log.info("Open image dialog requested")
         path, _ = QFileDialog.getOpenFileName(
             self,
             "Open Image File",
@@ -246,52 +250,66 @@ class MainWindow(QMainWindow):
             "Image Files (*.png *.jpg *.jpeg *.webp *.tiff *.tif *.bmp *.gif);;All Files (*)",
         )
         if path:
+            log.info("Opening image file: %s", Path(path).name)
             try:
                 self.image_viewer.load_file(path)
                 self.statusBar.showMessage(f"Loaded image: {Path(path).name}")
+                log.info("Image loaded successfully: %s", Path(path).name)
             except Exception as exc:
                 QMessageBox.critical(self, "Load Error", f"Could not load image: {exc}")
 
     def paste_from_clipboard(self) -> None:
+        log.info("Paste from clipboard requested")
         cb = QApplication.clipboard()
         mime_data = cb.mimeData()
 
         if mime_data.hasImage():
+            log.info("Image data found in clipboard")
             qimg = cb.image()
             if not qimg.isNull():
                 try:
                     self.image_viewer.load_qimage(qimg)
                     self.statusBar.showMessage("Pasted image from clipboard")
+                    log.info("Image pasted from clipboard successfully")
                     return
                 except Exception as exc:
+                    log.error("Failed to load pasted image: %s", exc)
                     QMessageBox.warning(self, "Paste Error", f"Could not process clipboard image: {exc}")
                     return
 
+        log.info("No image data found in clipboard")
         self.statusBar.showMessage("No image found in clipboard.")
         QMessageBox.information(self, "Clipboard", "No image data found in system clipboard.")
 
     def _on_image_loaded(self, pil_img) -> None:
+        log.info("Image loaded — enabling OCR button")
         self.btn_run_ocr.setEnabled(True)
 
     def _on_image_cleared(self) -> None:
+        log.info("Image cleared — disabling OCR button, clearing results")
         self.btn_run_ocr.setEnabled(False)
         self.ocr_panel.clear()
 
     # ── Off-Thread Workers ───────────────────────────────────────
 
     def run_ocr(self) -> None:
+        log.info("Run OCR requested")
         pil_img = self.image_viewer.get_pil_image()
         if not pil_img:
+            log.warning("Run OCR requested but no image is loaded")
             return
 
         lang_code = self.combo_lang.current_code() or "en"
         log.info("Starting OCR worker for language: %s", lang_code)
 
         # Apply preprocessing
+        log.debug("Applying preprocessing mode: %s", self._preprocess_mode)
         processed_pil = preprocess(pil_img, self._preprocess_mode)
+        log.debug("Preprocessing complete")
         # Convert to numpy array for PaddleOCR
         from src.image.loader import pil_to_numpy
         np_img = pil_to_numpy(processed_pil)
+        log.debug("Image converted to numpy array: %s", np_img.shape)
 
         self._set_busy(True, "Recognizing image with PaddleOCR...")
 
@@ -301,23 +319,27 @@ class MainWindow(QMainWindow):
         self._ocr_worker.start()
 
     def _on_ocr_finished(self, result) -> None:
+        log.info("OCR finished — %d text blocks detected", len(result.blocks))
         self._set_busy(False, "OCR complete")
         self.ocr_panel.set_result(result)
 
     def _on_ocr_error(self, err_msg: str) -> None:
-        self._set_busy(False, "OCR failed")
         log.error("OCR error: %s", err_msg)
+        self._set_busy(False, "OCR failed")
         QMessageBox.critical(self, "OCR Error", f"OCR inference failed:\n{err_msg}")
 
     def run_ai_processing(self) -> None:
+        log.info("AI processing requested")
         # The API call always runs *after* local OCR has produced text —
         # the OCR output is the input to the AI request.
         ocr_text = self.ocr_panel.text()
         if not ocr_text.strip():
+            log.warning("AI processing requested but no OCR text available")
             QMessageBox.information(self, "AI Processing", "Please run OCR first to get text output.")
             return
 
         if not self._ai_backend.config.is_configured():
+            log.warning("AI processing requested but AI API is not configured")
             QMessageBox.information(
                 self,
                 "AI Processing",
@@ -328,6 +350,7 @@ class MainWindow(QMainWindow):
 
         instruction = self.ai_panel.instruction()
         include_image = self.ai_panel.include_image()
+        log.info("AI processing: instruction=%r, include_image=%s", instruction[:50], include_image)
         source_img = self.image_viewer.get_pil_image() if include_image else None
 
         self._set_busy(True, "Processing with AI API...")
@@ -341,18 +364,21 @@ class MainWindow(QMainWindow):
         )
         self._ai_worker.finished.connect(self._on_ai_finished)
         self._ai_worker.error.connect(self._on_ai_error)
+        log.info("AI worker started")
         self._ai_worker.start()
 
     def _on_ai_finished(self, text: str) -> None:
+        log.info("AI processing finished — %d characters received", len(text))
         self._set_busy(False, "AI processing complete")
         self.ocr_panel.set_ai_text(text)
 
     def _on_ai_error(self, err_msg: str) -> None:
+        log.error("AI processing error: %s", err_msg)
         self._set_busy(False, "AI processing failed")
-        log.error("AI error: %s", err_msg)
         QMessageBox.critical(self, "AI Error", f"AI processing failed:\n{err_msg}")
 
     def _set_busy(self, busy: bool, message: str) -> None:
+        log.info("Set busy=%s — %s", busy, message)
         self.btn_run_ocr.setEnabled(not busy and self.image_viewer.has_image())
         self.ai_panel.btn_process.setEnabled(not busy)
         self.statusBar.showMessage(message)
@@ -364,12 +390,14 @@ class MainWindow(QMainWindow):
     # ── Dialogs & Settings ───────────────────────────────────────
 
     def open_settings_dialog(self) -> None:
+        log.info("Settings dialog opening")
         dlg = SettingsDialog(self)
         dlg.set_preprocess_mode(self._preprocess_mode)
         if dlg.exec() == SettingsDialog.DialogCode.Accepted:
             self._preprocess_mode = dlg.current_preprocess_mode()
             self._load_ai_config()
             self.statusBar.showMessage(f"Preprocessing set to: {self._preprocess_mode.value}")
+            log.info("Settings applied: preprocess_mode=%s", self._preprocess_mode.value)
 
     def _load_ai_config(self) -> None:
         """Load AI API connection settings and apply them to the backend."""
@@ -379,6 +407,10 @@ class MainWindow(QMainWindow):
             model=str(self._settings.value("ai/model", APIConfig().model)),
         )
         self._ai_backend.configure(config)
+        if config.is_configured():
+            log.info("AI API configured: base_url=%s, model=%s", config.base_url, config.model)
+        else:
+            log.info("AI API not configured (no base URL / model set)")
 
     def show_about(self) -> None:
         QMessageBox.about(
@@ -386,7 +418,7 @@ class MainWindow(QMainWindow):
             "About OCR Studio",
             "<h3>OCR Studio</h3>"
             "<p>A local-first, privacy-focused desktop OCR & document processing application.</p>"
-            "<p><b>Engine:</b> PaddleOCR PP-OCRv6<br>"
+            "<p><b>Engine:</b> PaddleOCR (PP-OCRv4, CPU)<br>"
             "<b>Optional AI:</b> OpenAI-compatible API<br>"
             "<b>GUI:</b> PyQt6</p>"
             "<p>Licensed under the MIT License.</p>",
@@ -407,12 +439,29 @@ class MainWindow(QMainWindow):
             self.combo_lang.setCurrentIndex(idx)
 
     def closeEvent(self, event) -> None:
+        log.info("Close event triggered — shutting down")
+
+        # Stop any running OCR / AI worker threads so the app exits promptly
+        for worker in (self._ocr_worker, self._ai_worker):
+            if worker is not None and worker.isRunning():
+                log.info("Waiting for worker to finish before shutdown")
+                worker.quit()
+                worker.wait(3000)
+
+        # Shut down the OCR backend (releases model resources)
+        self._ocr_backend.shutdown()
+        log.info("OCR backend shut down")
+
+        # Persist settings
         self._settings.setValue("geometry", self.saveGeometry())
         self._settings.setValue("splitter_state", self.saveSplitter())
         lang_code = self.combo_lang.current_code()
         if lang_code:
             self._settings.setValue("language", lang_code)
-        super().closeEvent(event)
+        log.info("Settings saved")
+
+        event.accept()
+        log.info("=== OCR Studio shutting down ===")
 
     def saveSplitter(self):
         return self.splitter.saveState()
