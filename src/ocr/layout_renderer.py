@@ -66,7 +66,7 @@ class LayoutConfig:
     #: Pixels-per-text-row. If 0, estimated automatically.
     char_height: float = 0.0
     #: Minimum confidence for a table to be rendered with ASCII borders.
-    min_table_score: float = 0.0
+    min_table_score: float = 0.5
 
 
 # ── Renderer ───────────────────────────────────────────────────────────

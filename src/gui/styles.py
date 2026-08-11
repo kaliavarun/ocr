@@ -445,6 +445,17 @@ QTabBar::tab:hover {{
 QDialog {{
     background-color: {_COLORS['bg']};
 }}
+
+/* ─── Containers / Cards / Toolbars ───────────────────────── */
+
+QWidget#toolbar_bar,
+QWidget#control_bar,
+QWidget#card_panel {{
+    background-color: {_COLORS['bg_surface']};
+    border: 1px solid {_COLORS['border']};
+    border-radius: 8px;
+    padding: 10px;
+}}
 """
 
 # Export colour values for programmatic use

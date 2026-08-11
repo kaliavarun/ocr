@@ -91,7 +91,11 @@ class MainWindow(QMainWindow):
         main_layout.setSpacing(6)
 
         # ── Top Toolbar ──────────────────────────────────────────────
-        toolbar_layout = QHBoxLayout()
+        toolbar_container = QWidget()
+        toolbar_container.setObjectName("toolbar_bar")
+        toolbar_layout = QHBoxLayout(toolbar_container)
+        toolbar_layout.setContentsMargins(8, 6, 8, 6)
+        toolbar_layout.setSpacing(8)
 
         self.btn_upload = QPushButton("Upload Image")
         self.btn_upload.setToolTip("Open an image file from disk (Ctrl+O)")
@@ -132,7 +136,7 @@ class MainWindow(QMainWindow):
         self.btn_settings.clicked.connect(self.open_settings_dialog)
         toolbar_layout.addWidget(self.btn_settings)
 
-        main_layout.addLayout(toolbar_layout)
+        main_layout.addWidget(toolbar_container)
 
         # ── Main Two-Pane Splitter ────────────────────────────────────
         self.splitter = QSplitter(Qt.Orientation.Horizontal)
@@ -154,7 +158,11 @@ class MainWindow(QMainWindow):
         main_layout.addWidget(self.splitter, stretch=1)
 
         # ── Bottom Control Bar ───────────────────────────────────────
-        bottom_layout = QVBoxLayout()
+        control_container = QWidget()
+        control_container.setObjectName("control_bar")
+        bottom_layout = QVBoxLayout(control_container)
+        bottom_layout.setContentsMargins(12, 10, 12, 10)
+        bottom_layout.setSpacing(8)
 
         ocr_ctrl_layout = QHBoxLayout()
 
@@ -189,7 +197,7 @@ class MainWindow(QMainWindow):
         self.ai_panel.process_requested.connect(self.run_ai_processing)
         bottom_layout.addWidget(self.ai_panel)
 
-        main_layout.addLayout(bottom_layout)
+        main_layout.addWidget(control_container)
 
         # ── Status Bar ───────────────────────────────────────────────
         self.statusBar = QStatusBar()
