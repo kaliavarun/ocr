@@ -15,11 +15,11 @@ from src.utils.paths import configure_paddle_cache
 
 configure_paddle_cache()
 
-from PyQt6.QtCore import QTimer
-from PyQt6.QtWidgets import QApplication
+from PyQt6.QtCore import QTimer  # noqa: E402
+from PyQt6.QtWidgets import QApplication  # noqa: E402
 
-from src.gui.main_window import MainWindow
-from src.utils.logging import setup_logging
+from src.gui.main_window import MainWindow  # noqa: E402
+from src.utils.logging import setup_logging  # noqa: E402
 
 log = logging.getLogger(__name__)
 

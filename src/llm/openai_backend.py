@@ -24,7 +24,6 @@ from PIL import Image as PILImage
 
 from src.llm.prompts import build_text_prompt, build_vision_prompt
 
-
 log = logging.getLogger(__name__)
 
 

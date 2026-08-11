@@ -16,6 +16,7 @@ from pathlib import Path
 
 from PyQt6.QtCore import pyqtSignal
 from PyQt6.QtWidgets import (
+    QCheckBox,
     QFileDialog,
     QHBoxLayout,
     QLabel,
@@ -29,6 +30,73 @@ from PyQt6.QtWidgets import (
 from src.ocr.result import OCRResult
 
 log = logging.getLogger(__name__)
+
+
+def _block_to_dict(b: object) -> dict:
+    """Serialise a TextBlock to a plain dict for JSON export."""
+    return {
+        "text": getattr(b, "text", ""),
+        "confidence": getattr(b, "confidence", 0.0),
+        "bbox": getattr(b, "bbox", []),
+        "block_index": getattr(b, "block_index", 0),
+    }
+
+
+def _merge_word_blocks(blocks: list) -> list:
+    """Merge word-level blocks back into line-level blocks.
+
+    Words on the same horizontal line (within the median height threshold)
+    are concatenated with spaces, and the bounding box is unioned.
+    This provides a compact JSON representation for users who prefer
+    line-level over word-level detail.
+    """
+    if not blocks:
+        return blocks
+
+    from src.ocr.result import _sort_reading_order
+
+    sorted_blocks = _sort_reading_order(blocks)
+    if not sorted_blocks:
+        return blocks
+
+    heights = sorted(b.height for b in sorted_blocks if b.height > 0)
+    median_h = heights[len(heights) // 2] if heights else 20.0
+    threshold = median_h * 0.5
+
+    lines: list[list] = []
+    current: list = [sorted_blocks[0]]
+
+    for blk in sorted_blocks[1:]:
+        if abs(blk.center_y - current[0].center_y) <= threshold:
+            current.append(blk)
+        else:
+            lines.append(current)
+            current = [blk]
+    lines.append(current)
+
+    merged: list = []
+    for i, line in enumerate(lines):
+        text_parts = [w.text for w in line if w.text]
+        merged_text = " ".join(text_parts)
+        if not merged_text:
+            continue
+
+        all_pts = [pt for w in line for pt in w.bbox]
+        avg_conf = sum(w.confidence for w in line) / len(line)
+
+        merged.append(type(line[0])(
+            text=merged_text,
+            confidence=avg_conf,
+            bbox=[
+                [min(p[0] for p in all_pts), min(p[1] for p in all_pts)],
+                [max(p[0] for p in all_pts), min(p[1] for p in all_pts)],
+                [max(p[0] for p in all_pts), max(p[1] for p in all_pts)],
+                [min(p[0] for p in all_pts), max(p[1] for p in all_pts)],
+            ],
+            block_index=i,
+        ))
+
+    return merged
 
 
 class OCRPanel(QWidget):
@@ -64,6 +132,7 @@ class OCRPanel(QWidget):
 
         # Text Editor
         self.text_edit = QPlainTextEdit()
+        self.text_edit.setLineWrapMode(QPlainTextEdit.LineWrapMode.NoWrap)
         self.text_edit.setPlaceholderText("Extracted text will appear here...")
         self.text_edit.textChanged.connect(self._on_text_changed)
         layout.addWidget(self.text_edit, stretch=1)
@@ -92,6 +161,14 @@ class OCRPanel(QWidget):
         self.btn_save_json.clicked.connect(lambda: self.save_file("json"))
         action_layout.addWidget(self.btn_save_json)
 
+        self.cb_word_level_json = QCheckBox("Word-level")
+        self.cb_word_level_json.setToolTip(
+            "In JSON export, store individual word blocks "
+            "(preserves layout positioning) instead of merged lines"
+        )
+        self.cb_word_level_json.setChecked(True)
+        action_layout.addWidget(self.cb_word_level_json)
+
         action_layout.addStretch()
 
         self.btn_clear = QPushButton("Clear")
@@ -108,7 +185,10 @@ class OCRPanel(QWidget):
         self.text_edit.setPlainText(result.text)
 
         if result.text.strip():
-            conf_str = f" · {result.average_confidence * 100:.1f}% confidence" if result.average_confidence > 0 else ""
+            conf_str = (
+                f" · {result.average_confidence * 100:.1f}% confidence"
+                if result.average_confidence > 0 else ""
+            )
             time_str = f" in {result.processing_time:.2f}s" if result.processing_time > 0 else ""
             self.status_label.setText(f"OCR complete{conf_str}{time_str}")
         else:
@@ -121,6 +201,14 @@ class OCRPanel(QWidget):
 
     def text(self) -> str:
         return self.text_edit.toPlainText()
+
+    def is_layout_preserve(self) -> bool:
+        """Placeholder — actual toggle is in MainWindow."""
+        return False
+
+    def is_word_level_json(self) -> bool:
+        """Return True if JSON export should use individual word blocks."""
+        return self.cb_word_level_json.isChecked()
 
     def clear(self) -> None:
         self.text_edit.clear()
@@ -151,25 +239,21 @@ class OCRPanel(QWidget):
             return
 
         if fmt == "json":
-            # Check if text is valid JSON or try to structure it
             try:
-                # If already valid JSON
                 json.loads(content)
             except json.JSONDecodeError:
-                # If not valid JSON, wrap internal result if available
                 if self._current_result:
+                    blocks = self._current_result.blocks
+                    if not self.cb_word_level_json.isChecked():
+                        blocks = _merge_word_blocks(blocks)
                     struct_data = {
                         "text": self._current_result.text,
                         "confidence": self._current_result.average_confidence,
                         "language": self._current_result.language,
-                        "blocks": [
-                            {
-                                "text": b.text,
-                                "confidence": b.confidence,
-                                "bbox": b.bbox,
-                            }
-                            for b in self._current_result.blocks
-                        ],
+                        "image_width": self._current_result.image_width,
+                        "image_height": self._current_result.image_height,
+                        "layout_mode": self._current_result.layout_mode.value,
+                        "blocks": [_block_to_dict(b) for b in blocks],
                     }
                     content = json.dumps(struct_data, indent=2)
                 else:

@@ -1,0 +1,14 @@
+target-version = "py312"
+line-length = 100
+
+[lint]
+select = ["E", "F", "W", "I", "UP", "BLE", "S110"]
+
+[lint.per-file-ignores]
+"src/ocr/table_backend.py" = ["BLE001", "S110"]
+"src/ocr/paddle_backend.py" = ["BLE001"]
+"src/workers/inference_worker.py" = ["BLE001"]
+"src/gui/main_window.py" = ["BLE001"]
+"src/gui/ocr_panel.py" = ["BLE001"]
+"src/gui/image_viewer.py" = ["BLE001"]
+"src/image/preprocessing.py" = ["BLE001"]

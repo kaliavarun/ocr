@@ -17,9 +17,9 @@ from PyQt6.QtCore import QThread, pyqtSignal
 
 from src.llm.openai_backend import OpenAICompatBackend
 from src.ocr.base import OCRBackend
+from src.ocr.result import LayoutMode
 
 log = logging.getLogger(__name__)
-
 
 # ── OCR Worker ───────────────────────────────────────────────────
 
@@ -41,26 +41,35 @@ class OCRWorker(QThread):
         backend: OCRBackend,
         image: np.ndarray,
         language: str,
+        layout_mode: LayoutMode = LayoutMode.READING_ORDER,
         parent=None,
     ) -> None:
         super().__init__(parent)
         self._backend = backend
         self._image = image
         self._language = language
+        self._layout_mode = layout_mode
 
     def run(self) -> None:
         try:
-            log.info("OCRWorker started — language=%s", self._language)
+            log.info(
+                "OCRWorker started — language=%s, layout_mode=%s",
+                self._language, self._layout_mode.value,
+            )
             self.started.emit()
 
-            # Initialise / switch language if needed
             if (not self._backend.is_initialized()
                     or self._backend.current_language() != self._language):
                 log.info("Initialising OCR backend for language: %s", self._language)
                 self._backend.initialize(self._language)
 
-            log.debug("Calling backend.recognize()")
-            result = self._backend.recognize(self._image)
+            if self._layout_mode == LayoutMode.LAYOUT_PRESERVE:
+                log.debug("Calling backend.recognize_layout()")
+                result = self._backend.recognize_layout(self._image)
+            else:
+                log.debug("Calling backend.recognize()")
+                result = self._backend.recognize(self._image)
+
             log.info("OCRWorker finished — %d blocks detected", len(result.blocks))
             self.finished.emit(result)
 

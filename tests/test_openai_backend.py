@@ -11,7 +11,7 @@ from src.llm.openai_backend import DEFAULT_BASE_URL, APIConfig, OpenAICompatBack
 def test_api_config_defaults_and_validation():
     cfg = APIConfig()
     assert cfg.base_url == DEFAULT_BASE_URL
-    assert cfg.model == "gpt-4o-mini"
+    assert cfg.model == "local-model"
     assert cfg.is_configured()
 
     empty = APIConfig(base_url="", model="")
@@ -58,7 +58,7 @@ def test_process_text_builds_request_with_mocked_client(monkeypatch):
     result = backend.process_text("invoice text", "extract total as JSON")
 
     assert result == "formatted output"
-    assert calls["model"] == "gpt-4o-mini"
+    assert calls["model"] == "local-model"
     assert calls["messages"][1]["content"].startswith("## OCR Text")
     assert calls["messages"][0]["role"] == "system"
 
@@ -146,7 +146,7 @@ def test_keyless_local_endpoint_uses_placeholder_key(monkeypatch):
     )
     backend.process_text("hello", "format as json")
 
-    assert captured["api_key"] == "not-needed"
+    assert captured["api_key"] == "local"
     assert captured["base_url"] == "http://localhost:1234/v1"
 
 

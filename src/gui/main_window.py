@@ -21,6 +21,7 @@ from PyQt6.QtCore import QSettings, Qt
 from PyQt6.QtGui import QAction, QKeySequence
 from PyQt6.QtWidgets import (
     QApplication,
+    QCheckBox,
     QFileDialog,
     QHBoxLayout,
     QLabel,
@@ -43,6 +44,7 @@ from src.hardware.detection import detect_hardware
 from src.image.preprocessing import PreprocessMode, preprocess
 from src.llm.openai_backend import APIConfig, OpenAICompatBackend
 from src.ocr.paddle_backend import PaddleOCRBackend
+from src.ocr.result import LayoutMode
 from src.workers.inference_worker import AIWorker, OCRWorker
 
 log = logging.getLogger(__name__)
@@ -76,7 +78,10 @@ class MainWindow(QMainWindow):
         self._setup_ui()
         self._setup_menus()
         self._restore_settings()
-        log.info("MainWindow initialised — supported languages: %d", len(self._ocr_backend.supported_languages()))
+        log.info(
+            "MainWindow initialised — supported languages: %d",
+            len(self._ocr_backend.supported_languages()),
+        )
 
     def _setup_ui(self) -> None:
         central_widget = QWidget()
@@ -165,6 +170,16 @@ class MainWindow(QMainWindow):
         self.btn_run_ocr.setEnabled(False)
         self.btn_run_ocr.clicked.connect(self.run_ocr)
         ocr_ctrl_layout.addWidget(self.btn_run_ocr)
+
+        # Layout Preserve toggle
+        self.cb_layout_preserve = QCheckBox("Layout Preserve")
+        self.cb_layout_preserve.setToolTip(
+            "Preserve original document layout (indentation, columns, tables as "
+            "ASCII grids) instead of flattening to reading order. "
+            "Requires word-level OCR; may be slower."
+        )
+        self.cb_layout_preserve.setChecked(False)
+        ocr_ctrl_layout.addWidget(self.cb_layout_preserve)
 
         ocr_ctrl_layout.addStretch()
         bottom_layout.addLayout(ocr_ctrl_layout)
@@ -274,7 +289,10 @@ class MainWindow(QMainWindow):
                     return
                 except Exception as exc:
                     log.error("Failed to load pasted image: %s", exc)
-                    QMessageBox.warning(self, "Paste Error", f"Could not process clipboard image: {exc}")
+                    QMessageBox.warning(
+                        self, "Paste Error",
+                        f"Could not process clipboard image: {exc}",
+                    )
                     return
 
         log.info("No image data found in clipboard")
@@ -302,6 +320,12 @@ class MainWindow(QMainWindow):
         lang_code = self.combo_lang.current_code() or "en"
         log.info("Starting OCR worker for language: %s", lang_code)
 
+        layout_mode = (
+            LayoutMode.LAYOUT_PRESERVE if self.cb_layout_preserve.isChecked()
+            else LayoutMode.READING_ORDER
+        )
+        log.info("Layout mode: %s", layout_mode.value)
+
         # Apply preprocessing
         log.debug("Applying preprocessing mode: %s", self._preprocess_mode)
         processed_pil = preprocess(pil_img, self._preprocess_mode)
@@ -313,7 +337,11 @@ class MainWindow(QMainWindow):
 
         self._set_busy(True, "Recognizing image with PaddleOCR...")
 
-        self._ocr_worker = OCRWorker(self._ocr_backend, np_img, lang_code, self)
+        self._ocr_worker = OCRWorker(
+            self._ocr_backend, np_img, lang_code,
+            layout_mode=layout_mode,
+            parent=self,
+        )
         self._ocr_worker.finished.connect(self._on_ocr_finished)
         self._ocr_worker.error.connect(self._on_ocr_error)
         self._ocr_worker.start()
@@ -335,7 +363,10 @@ class MainWindow(QMainWindow):
         ocr_text = self.ocr_panel.text()
         if not ocr_text.strip():
             log.warning("AI processing requested but no OCR text available")
-            QMessageBox.information(self, "AI Processing", "Please run OCR first to get text output.")
+            QMessageBox.information(
+                self, "AI Processing",
+                "Please run OCR first to get text output.",
+            )
             return
 
         if not self._ai_backend.config.is_configured():

@@ -29,8 +29,21 @@ class OCRBackend(ABC):
     def recognize(self, image: np.ndarray) -> OCRResult:
         """Run OCR on an image (BGR or RGB numpy array).
 
-        Returns a structured `OCRResult` with blocks, bounding boxes,
-        and confidence scores.
+        Returns a structured ``OCRResult`` with blocks, bounding boxes,
+        and confidence scores. Text is rendered in reading-order mode.
+
+        Raises RuntimeError if the backend is not initialized.
+        """
+
+    @abstractmethod
+    def recognize_layout(self, image: np.ndarray) -> OCRResult:
+        """Run OCR with layout-preserving text rendering.
+
+        Works like :meth:`recognize` but preserves the original spatial
+        layout (indentation, columns, tables as ASCII grids) by rendering
+        text onto a monospace grid derived from bounding-box coordinates.
+
+        Requires word-level bounding boxes (``return_word_box=True``).
 
         Raises RuntimeError if the backend is not initialized.
         """
